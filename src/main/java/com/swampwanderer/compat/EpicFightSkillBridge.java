@@ -149,6 +149,7 @@ public final class EpicFightSkillBridge {
 
     private static final class Internal {
         private static final Map<UUID, Map<ResourceLocation, SkillContainer>> AUX_CONTAINERS = new ConcurrentHashMap<>();
+        private static final Map<UUID, Long> LAST_DOUBLE_TAP_MS = new ConcurrentHashMap<>();
         private static void registerHooks() {
             EpicFightEventHooks.Player.CONSUME_SKILL.registerEvent(event -> {
                 if (!(event.getEntityPatch().getOriginal() instanceof ServerPlayer player)) {
@@ -505,6 +506,7 @@ public final class EpicFightSkillBridge {
         }
 
         private static void clearPlayerAux(UUID playerId) {
+            LAST_DOUBLE_TAP_MS.remove(playerId);
             Map<ResourceLocation, SkillContainer> removed = AUX_CONTAINERS.remove(playerId);
             if (removed != null) {
                 for (SkillContainer container : removed.values()) {
@@ -569,10 +571,26 @@ public final class EpicFightSkillBridge {
                     ));
                 }
             }
-            CompoundTag args = clientArgs != null ? clientArgs.copy() : new CompoundTag();
+            CompoundTag args = new CompoundTag();
+            int maxDir = isDoubleTap ? 1 : 3;
+            int dir = clientArgs != null ? Math.max(0, Math.min(maxDir, clientArgs.getInt("direction"))) : 0;
+            float yRot = (clientArgs != null && clientArgs.contains("yRot", net.minecraft.nbt.Tag.TAG_ANY_NUMERIC))
+                ? clientArgs.getFloat("yRot")
+                : player.getYRot();
+            if (!Float.isFinite(yRot)) {
+                yRot = player.getYRot();
+            }
+            args.putInt("direction", dir);
+            args.putFloat("yRot", yRot);
+
             boolean casted = dodgeSlot.requestCasting(patch, args);
-            if (!casted && isDoubleTap && patch.hasStamina(skill.getConsumption())) {
-                skill.executeOnServer(dodgeSlot, args);
+            if (!casted && isDoubleTap) {
+                long now = System.currentTimeMillis();
+                long prev = LAST_DOUBLE_TAP_MS.getOrDefault(player.getUUID(), 0L);
+                if (now - prev >= 350L && patch.hasStamina(skill.getConsumption())) {
+                    LAST_DOUBLE_TAP_MS.put(player.getUUID(), now);
+                    skill.executeOnServer(dodgeSlot, args);
+                }
             }
         }
 

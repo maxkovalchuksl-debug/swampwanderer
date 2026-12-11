@@ -7,7 +7,7 @@ modId="swampwanderer"
 version="1.0.0"
 displayName="Forgotten Swamp Wanderer"
 description='''
-Adds the Forgotten Swamp Wanderer boss and the Twin Rusted Bog-Iron Fangs dual-wielded weapon.
+Adds the Forgotten Swamp Wanderer boss, Twin Rusted Bog-Iron Fangs, custom progression system, black-and-gold inventory & crafting UI, Iron's Spellbooks scroll progression, Quen shield, and God of War style dodge system.
 '''
 
 [[mixins]]
@@ -46,3 +46,24 @@ config="swampwanderer.mixins.json"
     versionRange="[9.0,)"
     ordering="AFTER"
     side="BOTH"
+
+[[dependencies.swampwanderer]]
+    modId="irons_spellbooks"
+    type="optional"
+    versionRange="[0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.swampwanderer]]
+    modId="wom"
+    type="optional"
+    versionRange="[2.0,)"
+    ordering="AFTER"
+    side="BOTH"
+
+[[dependencies.swampwanderer]]
+    modId="jei"
+    type="optional"
+    versionRange="[19.0,)"
+    ordering="AFTER"
+    side="CLIENT"

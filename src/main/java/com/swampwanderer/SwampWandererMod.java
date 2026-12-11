@@ -35,13 +35,6 @@
  */
 package com.swampwanderer;
 
-import com.swampwanderer.client.ExplosiveBudRenderer;
-import com.swampwanderer.client.ForgottenCrownMaskCurioRenderer;
-import com.swampwanderer.client.ForgottenCrownMaskRenderer;
-import com.swampwanderer.client.ForgottenSwampWandererRenderer;
-import com.swampwanderer.client.SimpleProjectileRenderer;
-import com.swampwanderer.client.TwinBogIronFangsOffhandRenderer;
-import com.swampwanderer.client.TwinBogIronFangsRenderer;
 import com.swampwanderer.compat.EpicFightSkillBridge;
 import com.swampwanderer.progression.ProgressionAttachments;
 import com.swampwanderer.progression.ProgressionNetwork;
@@ -56,7 +49,6 @@ import com.swampwanderer.entity.ToxicGlobEntity;
 import com.swampwanderer.item.ForgottenCrownMaskItem;
 import com.swampwanderer.item.TwinBogIronFangsItem;
 import com.swampwanderer.item.TwinBogIronFangsOffhandItem;
-import net.minecraft.client.renderer.BlockEntityWithoutLevelRenderer;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -69,21 +61,13 @@ import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ItemLike;
-import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.IEventBus;
-import net.neoforged.bus.api.SubscribeEvent;
-import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.fml.common.Mod;
-import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
-import net.neoforged.neoforge.client.event.EntityRenderersEvent;
-import net.neoforged.neoforge.client.extensions.common.IClientItemExtensions;
-import net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent;
 import net.neoforged.neoforge.common.DeferredSpawnEggItem;
 import net.neoforged.neoforge.event.entity.EntityAttributeCreationEvent;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredItem;
 import net.neoforged.neoforge.registries.DeferredRegister;
-import top.theillusivec4.curios.api.client.CuriosRendererRegistry;
 
 @Mod(value="swampwanderer")
 public class SwampWandererMod {
@@ -130,58 +114,6 @@ public class SwampWandererMod {
     private void registerAttributes(EntityAttributeCreationEvent event) {
         event.put((EntityType)FORGOTTEN_SWAMP_WANDERER.get(), ForgottenSwampWandererEntity.createAttributes().build());
         event.put((EntityType)EXPLOSIVE_BUD.get(), ExplosiveBudEntity.createAttributes().build());
-    }
-
-    @EventBusSubscriber(modid = MODID, value = Dist.CLIENT)
-    public static class ClientModEvents {
-        @SubscribeEvent
-        public static void registerRenderers(EntityRenderersEvent.RegisterRenderers event) {
-            event.registerEntityRenderer((EntityType)FORGOTTEN_SWAMP_WANDERER.get(), ForgottenSwampWandererRenderer::new);
-            event.registerEntityRenderer((EntityType)TOXIC_GLOB.get(), ctx -> new SimpleProjectileRenderer(ctx, 4880940, 0.45f));
-            event.registerEntityRenderer((EntityType)PETAL_PROJECTILE.get(), ctx -> new SimpleProjectileRenderer(ctx, 9388633, 0.3f));
-            event.registerEntityRenderer((EntityType)ROOT_LASH.get(), ctx -> new SimpleProjectileRenderer(ctx, 2373148, 0.4f));
-            event.registerEntityRenderer((EntityType)SINKING_MIRE_ZONE.get(), ctx -> new SimpleProjectileRenderer(ctx, 2366226, 0.1f));
-            event.registerEntityRenderer((EntityType)EXPLOSIVE_BUD.get(), ExplosiveBudRenderer::new);
-        }
-
-        @SubscribeEvent
-        public static void registerClientExtensions(RegisterClientExtensionsEvent event) {
-            event.registerItem(new IClientItemExtensions(){
-                private TwinBogIronFangsRenderer renderer;
-
-                public BlockEntityWithoutLevelRenderer getCustomRenderer() {
-                    if (this.renderer == null) {
-                        this.renderer = new TwinBogIronFangsRenderer();
-                    }
-                    return this.renderer;
-                }
-            }, new Item[]{(Item)TWIN_BOG_IRON_FANGS.get()});
-            event.registerItem(new IClientItemExtensions(){
-                private TwinBogIronFangsOffhandRenderer renderer;
-
-                public BlockEntityWithoutLevelRenderer getCustomRenderer() {
-                    if (this.renderer == null) {
-                        this.renderer = new TwinBogIronFangsOffhandRenderer();
-                    }
-                    return this.renderer;
-                }
-            }, new Item[]{(Item)TWIN_BOG_IRON_FANGS_OFFHAND.get()});
-            event.registerItem(new IClientItemExtensions(){
-                private ForgottenCrownMaskRenderer renderer;
-
-                public BlockEntityWithoutLevelRenderer getCustomRenderer() {
-                    if (this.renderer == null) {
-                        this.renderer = new ForgottenCrownMaskRenderer();
-                    }
-                    return this.renderer;
-                }
-            }, new Item[]{(Item)FORGOTTEN_CROWN_MASK.get()});
-        }
-
-        @SubscribeEvent
-        public static void onClientSetup(FMLClientSetupEvent event) {
-            event.enqueueWork(() -> CuriosRendererRegistry.register((Item)FORGOTTEN_CROWN_MASK.get(), ForgottenCrownMaskCurioRenderer::new));
-        }
     }
 }
 

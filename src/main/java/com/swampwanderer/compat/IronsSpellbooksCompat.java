@@ -38,6 +38,7 @@ import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.neoforged.fml.ModList;
+import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerInteractEvent;
@@ -148,10 +149,20 @@ public final class IronsSpellbooksCompat {
     }
 
     public static float getClientCooldownPercent(ResourceLocation spellId) {
-        if (spellId == null || !isLoaded()) {
+        if (spellId == null || !isLoaded() || !FMLEnvironment.dist.isClient()) {
             return 0.0f;
         }
-        return Internal.getClientCooldownPercent(spellId);
+        return ClientOnly.getClientCooldownPercent(spellId);
+    }
+
+    private static final class ClientOnly {
+        private static float getClientCooldownPercent(ResourceLocation spellId) {
+            AbstractSpell spell = SpellRegistry.getSpell(spellId);
+            if (spell == null) {
+                return 0.0f;
+            }
+            return io.redspace.ironsspellbooks.player.ClientMagicData.getCooldownPercent(spell);
+        }
     }
 
     private static final class Internal {
@@ -573,14 +584,6 @@ public final class IronsSpellbooksCompat {
             data.addMagicPoints(-cost);
             data.setMagicRank(spellId, currentRank + 1);
             return true;
-        }
-
-        private static float getClientCooldownPercent(ResourceLocation spellId) {
-            AbstractSpell spell = SpellRegistry.getSpell(spellId);
-            if (spell == null) {
-                return 0.0f;
-            }
-            return io.redspace.ironsspellbooks.player.ClientMagicData.getCooldownPercent(spell);
         }
 
         private static String resolveRoleKey(String path) {

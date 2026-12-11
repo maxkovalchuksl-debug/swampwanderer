@@ -12,6 +12,7 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
 import net.minecraft.world.entity.monster.Enemy;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.GameRules;
@@ -152,7 +153,15 @@ public final class ProgressionEvents {
         for (int i = 0; i < PlayerProgressionData.EXTRA_BAG_SIZE; i++) {
             ItemStack stack = data.getExtraBagStack(i);
             if (!stack.isEmpty()) {
-                player.drop(stack.copy(), true, false);
+                ItemEntity drop = new ItemEntity(
+                    player.level(),
+                    player.getX(),
+                    player.getY() + 0.5,
+                    player.getZ(),
+                    stack.copy()
+                );
+                drop.setPickUpDelay(40);
+                event.getDrops().add(drop);
                 data.setExtraBagStack(i, ItemStack.EMPTY);
             }
         }

@@ -37,6 +37,8 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
     private static final String TAG_SELECTED_SPELL_SLOT = "SelectedSpellSlot";
     private static final String TAG_EXTRA_BAG = "ExtraBag";
     private static final String TAG_UNLOCKED_MAGIC_SPELLS = "UnlockedMagicSpells";
+    private static final String TAG_QUEN_SHIELD_HP = "QuenShieldHp";
+    private static final String TAG_QUEN_COOLDOWN_TICKS = "QuenCooldownTicks";
     public static final int BASE_SPELL_SLOTS = 2;
     public static final int MAX_SPELL_SLOTS_CAP = 12;
     public static final int EXTRA_BAG_SIZE = 27;
@@ -408,6 +410,8 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
         }
         root.put(TAG_EQUIPPED_SPELLS, spellsList);
         root.putInt(TAG_SELECTED_SPELL_SLOT, selectedSpellSlot);
+        root.putFloat(TAG_QUEN_SHIELD_HP, quenShieldHp);
+        root.putInt(TAG_QUEN_COOLDOWN_TICKS, quenCooldownTicks);
 
         if (provider != null) {
             ListTag bagList = new ListTag();
@@ -460,6 +464,8 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
         equippedMirror.clear();
         coexistingEquipped.clear();
         unlockedMagicSpells.clear();
+        quenShieldHp = 0.0f;
+        quenCooldownTicks = 0;
 
         if (root == null) {
             return;
@@ -539,6 +545,8 @@ public class PlayerProgressionData implements INBTSerializable<CompoundTag> {
             }
         }
         selectedSpellSlot = Math.max(0, root.getInt(TAG_SELECTED_SPELL_SLOT));
+        quenShieldHp = Math.max(0.0f, root.getFloat(TAG_QUEN_SHIELD_HP));
+        quenCooldownTicks = Math.max(0, root.getInt(TAG_QUEN_COOLDOWN_TICKS));
 
         for (int i = 0; i < extraBag.size(); i++) {
             extraBag.set(i, ItemStack.EMPTY);

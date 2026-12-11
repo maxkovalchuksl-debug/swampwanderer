@@ -1,7 +1,6 @@
 package com.swampwanderer.progression;
 
 import com.swampwanderer.SwampWandererMod;
-import com.swampwanderer.client.ProgressionClientState;
 import com.swampwanderer.compat.EpicFightSkillBridge;
 import com.swampwanderer.compat.IronsSpellbooksCompat;
 import io.netty.buffer.ByteBuf;
@@ -14,6 +13,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.neoforged.fml.loading.FMLEnvironment;
 import net.neoforged.neoforge.network.PacketDistributor;
 import net.neoforged.neoforge.network.event.RegisterPayloadHandlersEvent;
 import net.neoforged.neoforge.network.registration.PayloadRegistrar;
@@ -235,7 +235,11 @@ public final class ProgressionNetwork {
         registrar.playToClient(
             SyncPayload.TYPE,
             SyncPayload.STREAM_CODEC,
-            (payload, ctx) -> ctx.enqueueWork(() -> ProgressionClientState.applySync(payload.dataTag(), payload.configTag()))
+            (payload, ctx) -> {
+                if (FMLEnvironment.dist.isClient()) {
+                    com.swampwanderer.client.ProgressionClientPayloadHandler.handleSync(payload, ctx);
+                }
+            }
         );
         registrar.playToServer(
             UpgradePassivePayload.TYPE,
@@ -437,6 +441,9 @@ public final class ProgressionNetwork {
     }
 
     private static void handleExtraBagClick(ServerPlayer player, int extraSlot, int button, boolean shiftDown) {
+        if (!player.isAlive() || player.isSpectator() || player.containerMenu != player.inventoryMenu) {
+            return;
+        }
         if (extraSlot < 0 || extraSlot >= PlayerProgressionData.EXTRA_BAG_SIZE) {
             return;
         }
@@ -488,6 +495,9 @@ public final class ProgressionNetwork {
     }
 
     private static void handleCurioSwap(ServerPlayer player, String slotIdentifier, int index, int button) {
+        if (!player.isAlive() || player.isSpectator() || player.containerMenu != player.inventoryMenu) {
+            return;
+        }
         if (slotIdentifier == null || slotIdentifier.isEmpty() || index < 0) {
             return;
         }
@@ -502,12 +512,19 @@ public final class ProgressionNetwork {
             }
             ItemStack curioStack = stacks.getStackInSlot(index).copy();
             ItemStack carried = player.containerMenu.getCarried();
+            SlotContext ctx = new SlotContext(slotIdentifier, player, index, false, true);
+            if (!curioStack.isEmpty()) {
+                boolean canUnequip = CuriosApi.getCurio(curioStack).map(c -> c.canUnequip(ctx)).orElse(true);
+                if (!canUnequip) {
+                    return;
+                }
+            }
             if (carried.isEmpty() && !curioStack.isEmpty()) {
                 stacks.setStackInSlot(index, ItemStack.EMPTY);
                 player.containerMenu.setCarried(curioStack);
             } else if (!carried.isEmpty()) {
-                SlotContext ctx = new SlotContext(slotIdentifier, player, index, false, true);
-                if (!CuriosApi.isStackValid(ctx, carried)) {
+                boolean canEquip = CuriosApi.getCurio(carried).map(c -> c.canEquip(ctx)).orElse(true);
+                if (!CuriosApi.isStackValid(ctx, carried) || !canEquip) {
                     return;
                 }
                 if (curioStack.isEmpty()) {

@@ -131,6 +131,9 @@ public final class InventoryTabsHandler {
     private static int curioScrollRow = 0;
     private static long lastDodgeTapMs = 0L;
     private static Map<ResourceLocation, MagicSpellView> cachedSpellsById = Map.of();
+    private static List<ItemStack> cachedCraftables = List.of();
+    private static int cachedCraftablesTick = -100;
+    private static int cachedCraftablesInvHash = 0;
 
     private record CurioSlotEntry(String identifier, int index, ItemStack stack, Component slotName, boolean rendered) {}
 
@@ -173,14 +176,31 @@ public final class InventoryTabsHandler {
             }
             net.minecraft.nbt.CompoundTag args = new net.minecraft.nbt.CompoundTag();
             yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch localPatch =
-                yesman.epicfight.client.ClientEngine.getInstance().getPlayerPatch();
+                yesman.epicfight.world.capabilities.EpicFightCapabilities.getEntityPatch(
+                    mc.player,
+                    yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch.class
+                );
             if (localPatch != null) {
                 yesman.epicfight.skill.SkillContainer dodgeSlot = localPatch.getSkill(yesman.epicfight.skill.SkillSlots.DODGE);
-                yesman.epicfight.skill.Skill gatherSkill = dodgeSlot != null && dodgeSlot.hasSkill()
-                    ? dodgeSlot.getSkill()
-                    : yesman.epicfight.registry.EpicFightRegistries.SKILL.get(
-                        ResourceLocation.fromNamespaceAndPath("epicfight", "step")
-                    );
+                ResourceLocation targetId;
+                if (isDoubleTap) {
+                    ResourceLocation preciseRollId = ResourceLocation.fromNamespaceAndPath("wom", "precise_roll");
+                    com.swampwanderer.progression.ProgressionConfig.ActiveRule preciseRule =
+                        ProgressionClientState.getConfig().getActiveRule(preciseRollId);
+                    boolean preciseEnabled = yesman.epicfight.registry.EpicFightRegistries.SKILL.get(preciseRollId) != null
+                        && preciseRule.mode() != com.swampwanderer.progression.ProgressionConfig.SkillAvailability.DISABLED
+                        && (preciseRule.mode() == com.swampwanderer.progression.ProgressionConfig.SkillAvailability.ALWAYS_ACTIVE
+                            || ProgressionClientState.getActiveRank(preciseRollId) > 0);
+                    targetId = preciseEnabled
+                        ? preciseRollId
+                        : ResourceLocation.fromNamespaceAndPath("epicfight", "roll");
+                } else {
+                    targetId = ResourceLocation.fromNamespaceAndPath("epicfight", "step");
+                }
+                yesman.epicfight.skill.Skill gatherSkill = yesman.epicfight.registry.EpicFightRegistries.SKILL.get(targetId);
+                if (gatherSkill == null && dodgeSlot != null && dodgeSlot.hasSkill()) {
+                    gatherSkill = dodgeSlot.getSkill();
+                }
                 if (dodgeSlot != null && gatherSkill != null) {
                     gatherSkill.gatherArguments(
                         dodgeSlot,
@@ -842,10 +862,21 @@ public final class InventoryTabsHandler {
     }
 
     private static List<ItemStack> findAvailable2x2Crafts(Player player) {
-        List<ItemStack> out = new ArrayList<>();
         if (player == null || player.level() == null) {
-            return out;
+            return List.of();
         }
+        int invHash = 1;
+        for (ItemStack st : player.getInventory().items) {
+            if (!st.isEmpty()) {
+                invHash = invHash * 31 + BuiltInRegistries.ITEM.getId(st.getItem()) * 17 + st.getCount();
+            } else {
+                invHash = invHash * 31;
+            }
+        }
+        if (invHash == cachedCraftablesInvHash && Math.abs(player.tickCount - cachedCraftablesTick) < 10) {
+            return cachedCraftables;
+        }
+        List<ItemStack> out = new ArrayList<>();
         List<ItemStack> invStacks = new ArrayList<>();
         for (ItemStack st : player.getInventory().items) {
             if (!st.isEmpty()) {
@@ -871,7 +902,10 @@ public final class InventoryTabsHandler {
                 }
             }
         }
-        return out;
+        cachedCraftablesInvHash = invHash;
+        cachedCraftablesTick = player.tickCount;
+        cachedCraftables = List.copyOf(out);
+        return cachedCraftables;
     }
 
     private static boolean canSatisfyIngredients(List<Ingredient> ings, List<ItemStack> invStacks) {
