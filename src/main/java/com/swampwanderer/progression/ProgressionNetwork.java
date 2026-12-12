@@ -1,10 +1,13 @@
 package com.swampwanderer.progression;
 
 import com.swampwanderer.SwampWandererMod;
+import com.swampwanderer.block.LocationBarrierBlock;
+import com.swampwanderer.block.LocationBarrierBlockEntity;
 import com.swampwanderer.compat.EpicFightSkillBridge;
 import com.swampwanderer.compat.IronsSpellbooksCompat;
 import io.netty.buffer.ByteBuf;
 import java.util.Set;
+import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.codec.ByteBufCodecs;
 import net.minecraft.network.codec.StreamCodec;
@@ -332,6 +335,42 @@ public final class ProgressionNetwork {
                 }
             })
         );
+        registrar.playToServer(
+            SetLocationBarrierColorPayload.TYPE,
+            SetLocationBarrierColorPayload.STREAM_CODEC,
+            (payload, ctx) -> ctx.enqueueWork(() -> {
+                if (ctx.player() instanceof ServerPlayer serverPlayer && LocationBarrierBlock.canConfigure(serverPlayer)) {
+                    BlockPos pos = payload.pos();
+                    if (serverPlayer.level().isLoaded(pos) && serverPlayer.blockPosition().distSqr(pos) <= 64.0 * 64.0) {
+                        if (payload.connected()) {
+                            LocationBarrierBlock.applyColorConnected(serverPlayer.level(), pos, payload.rgb());
+                        } else if (serverPlayer.level().getBlockEntity(pos) instanceof LocationBarrierBlockEntity be) {
+                            be.setColor(payload.rgb());
+                        }
+                    }
+                }
+            })
+        );
+    }
+
+    public record SetLocationBarrierColorPayload(BlockPos pos, int rgb, boolean connected) implements CustomPacketPayload {
+        public static final Type<SetLocationBarrierColorPayload> TYPE =
+            new Type<>(ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "set_location_barrier_color"));
+
+        public static final StreamCodec<ByteBuf, SetLocationBarrierColorPayload> STREAM_CODEC = StreamCodec.composite(
+            BlockPos.STREAM_CODEC,
+            SetLocationBarrierColorPayload::pos,
+            ByteBufCodecs.INT,
+            SetLocationBarrierColorPayload::rgb,
+            ByteBufCodecs.BOOL,
+            SetLocationBarrierColorPayload::connected,
+            SetLocationBarrierColorPayload::new
+        );
+
+        @Override
+        public Type<? extends CustomPacketPayload> type() {
+            return TYPE;
+        }
     }
 
     public static boolean canUseDevMenu(Player player) {
