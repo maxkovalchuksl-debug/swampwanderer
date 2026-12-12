@@ -5,6 +5,10 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.swampwanderer.SwampWandererMod;
 import com.swampwanderer.block.LocationBarrierBlock;
 import com.swampwanderer.block.LocationBarrierBlockEntity;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.List;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
@@ -15,12 +19,18 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
+import net.neoforged.api.distmarker.Dist;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 
 /**
- * Renders a tall, layered glowing aurora curtain for Location Barrier blocks,
- * seamlessly connecting cardinal and diagonal neighbors without corner gaps.
+ * Queues visible Location Barrier blocks during BlockEntity pass and renders them in
+ * AFTER_PARTICLES so translucent mobs (e.g. Slime outer gel) behind the barrier are properly tinted.
  */
+@EventBusSubscriber(modid = SwampWandererMod.MODID, value = Dist.CLIENT)
 public class LocationBarrierRenderer implements BlockEntityRenderer<LocationBarrierBlockEntity> {
     private static final ResourceLocation WHITE_TEX =
         ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "textures/misc/white.png");
@@ -28,6 +38,8 @@ public class LocationBarrierRenderer implements BlockEntityRenderer<LocationBarr
     private static final int SEGMENTS_PER_HALF = 4;
     private static final int V_SEGMENTS = 12;
     private static final float[] LAYER_OFFSETS = {-0.14f, 0.0f, 0.14f};
+
+    private static final List<LocationBarrierBlockEntity> PENDING = new ArrayList<>();
 
     public LocationBarrierRenderer(BlockEntityRendererProvider.Context context) {}
 
@@ -57,13 +69,63 @@ public class LocationBarrierRenderer implements BlockEntityRenderer<LocationBarr
         int packedLight,
         int packedOverlay
     ) {
-        Level level = be.getLevel();
-        if (level == null) {
+        if (be.getLevel() != null) {
+            PENDING.add(be);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onRenderLevelStage(RenderLevelStageEvent event) {
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL || PENDING.isEmpty()) {
             return;
         }
-        BlockPos pos = be.getBlockPos();
+        Minecraft mc = Minecraft.getInstance();
+        Level level = mc.level;
+        if (level == null) {
+            PENDING.clear();
+            return;
+        }
+
+        Vec3 camPos = event.getCamera().getPosition();
+        float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(false);
         float time = (level.getGameTime() + partialTick) * 0.045f;
 
+        // Sort back-to-front for clean translucent layering
+        PENDING.sort(Comparator.comparingDouble((LocationBarrierBlockEntity be) -> {
+            BlockPos p = be.getBlockPos();
+            double dx = (p.getX() + 0.5) - camPos.x;
+            double dy = (p.getY() + 0.5) - camPos.y;
+            double dz = (p.getZ() + 0.5) - camPos.z;
+            return dx * dx + dy * dy + dz * dz;
+        }).reversed());
+
+        PoseStack poseStack = event.getPoseStack();
+        MultiBufferSource.BufferSource bufferSource = mc.renderBuffers().bufferSource();
+        RenderType renderType = RenderType.entityTranslucentEmissive(WHITE_TEX);
+        VertexConsumer vc = bufferSource.getBuffer(renderType);
+
+        for (LocationBarrierBlockEntity be : PENDING) {
+            if (be.isRemoved() || be.getLevel() != level) {
+                continue;
+            }
+            BlockPos pos = be.getBlockPos();
+            poseStack.pushPose();
+            poseStack.translate(pos.getX() - camPos.x, pos.getY() - camPos.y, pos.getZ() - camPos.z);
+            renderBarrier(be, level, pos, time, vc, poseStack.last().pose());
+            poseStack.popPose();
+        }
+        PENDING.clear();
+        bufferSource.endBatch(renderType);
+    }
+
+    private static void renderBarrier(
+        LocationBarrierBlockEntity be,
+        Level level,
+        BlockPos pos,
+        float time,
+        VertexConsumer vc,
+        Matrix4f mat
+    ) {
         int rgb = be.getColor();
         int rHi = (rgb >> 16) & 0xFF;
         int gHi = (rgb >> 8) & 0xFF;
@@ -83,9 +145,6 @@ public class LocationBarrierRenderer implements BlockEntityRenderer<LocationBarr
         boolean sw = !s && !w && isBarrier(level, pos.south().west());
 
         boolean anyConnection = n || s || e || w || ne || nw || se || sw;
-
-        VertexConsumer vc = buffer.getBuffer(RenderType.entityTranslucentEmissive(WHITE_TEX));
-        Matrix4f mat = poseStack.last().pose();
 
         if (!anyConnection) {
             for (int layer = 0; layer < LAYER_OFFSETS.length; layer++) {
@@ -153,7 +212,6 @@ public class LocationBarrierRenderer implements BlockEntityRenderer<LocationBarr
         if (len < 1.0E-4f) {
             return;
         }
-        // Perpendicular unit vector in XZ plane
         float nx = -dz / len;
         float nz = dx / len;
 
