@@ -616,5 +616,13 @@
   "tooltip.swampwanderer.gladiator_hatchets.dual_wield": "Dual Berserker hatchets",
   "tooltip.swampwanderer.gladiator_hatchets.fury_flurry": "• Right-Click «Fury Flurry» (5s): +30% attack speed, +15% damage",
   "tooltip.swampwanderer.gladiator_hatchets.fury_risk": "• While enraged: +10% incoming damage taken",
-  "message.swampwanderer.gladiator_hatchets.no_mana": "Not enough mana for Fury Flurry!"
+  "message.swampwanderer.gladiator_hatchets.no_mana": "Not enough mana for Fury Flurry!",
+  "entity.swampwanderer.goblin_slayer": "Goblin Slayer",
+  "item.swampwanderer.goblin_slayer_spawn_egg": "Goblin Slayer Spawn Egg",
+  "item.swampwanderer.goblin_slayer_partisan": "Goblin Slayer Partisan & Shield",
+  "item.swampwanderer.goblin_slayer_shield": "Goblin Slayer Heater Shield",
+  "tooltip.swampwanderer.goblin_slayer_partisan.paired": "Paired Tank Spear & Shield (Epic Fight: Spear 1H)",
+  "tooltip.swampwanderer.goblin_slayer_partisan.bastion_call": "• Shift+Right-Click «Bastion Call»: AoE wave (5m), Slowness II & Weakness I (3s)",
+  "tooltip.swampwanderer.goblin_slayer_partisan.bastion_shield": "• Grants +4 HP Absorption per enemy hit (max 12 HP, 6s)",
+  "message.swampwanderer.goblin_slayer_partisan.no_mana": "Not enough mana for Bastion Call!"
 }

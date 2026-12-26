@@ -97,6 +97,20 @@ public final class WeaponBalanceConfig {
     public double gladiatorHatchetsFuryDamageBonusPct = 0.15;
     public double gladiatorHatchetsFuryIncomingVulnPct = 0.10;
 
+    // Goblin Slayer Partisan & Shield (Goblin Slayer Tank miniboss weapon)
+    public double goblinSlayerPartisanDamage = 12.5;
+    public double goblinSlayerPartisanAttackSpeed = 1.25;
+    public double goblinSlayerPartisanRange = 0.75;
+    public double goblinSlayerPartisanArmor = 2.0;
+    public double goblinSlayerPartisanKnockbackRes = 0.10;
+    public double goblinSlayerPartisanCallManaCost = 25.0;
+    public int goblinSlayerPartisanCallCooldownTicks = 280;
+    public double goblinSlayerPartisanCallRadius = 5.0;
+    public int goblinSlayerPartisanCallDebuffTicks = 60;
+    public double goblinSlayerPartisanCallShieldPerEnemy = 4.0;
+    public double goblinSlayerPartisanCallShieldMax = 12.0;
+    public int goblinSlayerPartisanCallShieldDurationTicks = 120;
+
     public static synchronized WeaponBalanceConfig get() {
         if (INSTANCE == null) {
             INSTANCE = loadOrCreate();

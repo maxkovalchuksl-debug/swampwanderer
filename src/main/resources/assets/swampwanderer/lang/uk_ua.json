@@ -616,5 +616,13 @@
   "tooltip.swampwanderer.gladiator_hatchets.dual_wield": "Парна зброя Берсерка",
   "tooltip.swampwanderer.gladiator_hatchets.fury_flurry": "• ПКМ «Шквал Люті» (5 с): +30% швидк. атаки, +15% урон",
   "tooltip.swampwanderer.gladiator_hatchets.fury_risk": "• Під час люті: +10% вхідної шкоди по тобі",
-  "message.swampwanderer.gladiator_hatchets.no_mana": "Недостатньо мани для «Шквалу Люті»!"
+  "message.swampwanderer.gladiator_hatchets.no_mana": "Недостатньо мани для «Шквалу Люті»!",
+  "entity.swampwanderer.goblin_slayer": "Вбивця Гоблінів",
+  "item.swampwanderer.goblin_slayer_spawn_egg": "Яйце виклику Вбивці Гоблінів",
+  "item.swampwanderer.goblin_slayer_partisan": "Партизан і Щит Вбивці Гоблінів",
+  "item.swampwanderer.goblin_slayer_shield": "Щит Вбивці Гоблінів",
+  "tooltip.swampwanderer.goblin_slayer_partisan.paired": "Парний спис і щит Танка (Epic Fight: Спис 1H)",
+  "tooltip.swampwanderer.goblin_slayer_partisan.bastion_call": "• Shift+ПКМ «Клич Бастіону»: хвиля 5 бл., Сповільн. II та Слабкість I (3 с)",
+  "tooltip.swampwanderer.goblin_slayer_partisan.bastion_shield": "• Дає +4 HP поглинання за ворога (макс. 12 HP, 6 с)",
+  "message.swampwanderer.goblin_slayer_partisan.no_mana": "Недостатньо мани для «Кличу Бастіону»!"
 }

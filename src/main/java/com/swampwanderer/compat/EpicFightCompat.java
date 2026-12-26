@@ -47,6 +47,9 @@ public final class EpicFightCompat {
     // Compact wide battle-hatchet collider for Gladiator Twin Hatchets (1.14-block reach from hand joint)
     private static final Collider GLADIATOR_HATCHETS_COLLIDER =
         new MultiOBBCollider(3, 0.42, 0.42, 0.62, 0.0, 0.0, -0.52);
+    // Steel Partisan spear reach collider (1.65-block reach from hand joint)
+    private static final Collider GOBLIN_SLAYER_PARTISAN_COLLIDER =
+        new MultiOBBCollider(3, 0.42, 0.42, 0.90, 0.0, 0.0, -0.75);
 
     public static AnimationManager.AnimationAccessor<StaticAnimation> TWIN_FANGS_IDLE;
     public static AnimationManager.AnimationAccessor<MovementAnimation> TWIN_FANGS_WALK;
@@ -152,6 +155,27 @@ public final class EpicFightCompat {
             .weaponCombinationPredicator((entityPatch) -> true)
             .comboCancel((style) -> false);
 
+    @SuppressWarnings("removal")
+    public static final Function<Item, CapabilityItem.Builder<?>> GOBLIN_SLAYER_PARTISAN_PRESET = (item) ->
+        WeaponCapability.builder()
+            .category(WeaponCategories.SPEAR)
+            .styleProvider((entityPatch) -> Styles.ONE_HAND)
+            .collider(GOBLIN_SLAYER_PARTISAN_COLLIDER)
+            .hitSound(EpicFightSounds.BLADE_HIT)
+            .swingSound(EpicFightSounds.WHOOSH)
+            .hitParticle(EpicFightParticles.HIT_BLADE)
+            .canBePlacedOffhand(false)
+            .newStyleCombo(
+                Styles.ONE_HAND,
+                Animations.TRIDENT_AUTO1,
+                Animations.TRIDENT_AUTO2,
+                Animations.TRIDENT_AUTO3,
+                Animations.SPEAR_DASH,
+                Animations.SPEAR_ONEHAND_AIR_SLASH
+            )
+            .livingMotionModifier(Styles.ONE_HAND, LivingMotions.BLOCK, Animations.SPEAR_GUARD)
+            .comboCancel((style) -> false);
+
     public static final Function<Item, CapabilityItem.Builder<?>> LICH_KATANA_REVOLVER_PRESET = (item) ->
         WeaponCapability.builder()
             .category(WeaponCategories.SWORD)
@@ -216,6 +240,7 @@ public final class EpicFightCompat {
         EpicFightEventHooks.Registry.ENTITY_PATCH.registerEvent(e -> {
             e.registerEntityPatch(com.swampwanderer.SwampWandererMod.SHADOW_ASSASSIN.get(), ShadowAssassinEpicFightPatch::new);
             e.registerEntityPatch(com.swampwanderer.SwampWandererMod.GLADIATOR.get(), GladiatorEpicFightPatch::new);
+            e.registerEntityPatch(com.swampwanderer.SwampWandererMod.GOBLIN_SLAYER.get(), GoblinSlayerEpicFightPatch::new);
         });
         if (net.neoforged.fml.loading.FMLEnvironment.dist.isClient()) {
             ClientHooks.register();
@@ -226,6 +251,7 @@ public final class EpicFightCompat {
         event.enqueueWork(() -> {
             Armatures.registerEntityTypeArmature(com.swampwanderer.SwampWandererMod.SHADOW_ASSASSIN.get(), Armatures.BIPED);
             Armatures.registerEntityTypeArmature(com.swampwanderer.SwampWandererMod.GLADIATOR.get(), Armatures.BIPED);
+            Armatures.registerEntityTypeArmature(com.swampwanderer.SwampWandererMod.GOBLIN_SLAYER.get(), Armatures.BIPED);
         });
     }
 
@@ -235,6 +261,10 @@ public final class EpicFightCompat {
 
     public static void playGladiatorAnim(com.swampwanderer.entity.GladiatorEntity mob, int kind) {
         GladiatorEpicFightPatch.playSkillAnimation(mob, kind);
+    }
+
+    public static void playGoblinSlayerAnim(com.swampwanderer.entity.GoblinSlayerEntity mob, int kind) {
+        GoblinSlayerEpicFightPatch.playSkillAnimation(mob, kind);
     }
 
     private static final class ClientHooks {
@@ -292,6 +322,10 @@ public final class EpicFightCompat {
                     ResourceLocation.fromNamespaceAndPath("swampwanderer", "gladiator_hatchets"),
                     com.swampwanderer.client.RenderGladiatorHatchets::new
                 );
+                e.addItemRenderer(
+                    ResourceLocation.fromNamespaceAndPath("swampwanderer", "goblin_slayer_partisan"),
+                    com.swampwanderer.client.RenderGoblinSlayerPartisan::new
+                );
             });
             yesman.epicfight.api.client.event.EpicFightClientEventHooks.Registry.ADD_PATCHED_ENTITY.registerEvent(e -> {
                 e.addPatchedEntityRenderer(
@@ -338,8 +372,22 @@ public final class EpicFightCompat {
                         entityType
                     )
                 );
+                e.addPatchedEntityRenderer(
+                    com.swampwanderer.SwampWandererMod.GOBLIN_SLAYER.get(),
+                    entityType -> new yesman.epicfight.client.renderer.patched.entity.PHumanoidRenderer<
+                        com.swampwanderer.entity.GoblinSlayerEntity,
+                        GoblinSlayerEpicFightPatch,
+                        net.minecraft.client.model.HumanoidModel<com.swampwanderer.entity.GoblinSlayerEntity>,
+                        com.swampwanderer.client.GoblinSlayerRenderer,
+                        yesman.epicfight.client.mesh.HumanoidMesh
+                    >(
+                        yesman.epicfight.api.client.model.Meshes.BIPED,
+                        e.getContext(),
+                        entityType
+                    )
+                );
                 org.slf4j.LoggerFactory.getLogger("SwampWandererEF")
-                    .info("Registered Epic Fight PHumanoidRenderer for shadow_assassin and gladiator");
+                    .info("Registered Epic Fight PHumanoidRenderer for shadow_assassin, gladiator and goblin_slayer");
             });
             yesman.epicfight.api.client.event.EpicFightClientEventHooks.Entity.MODIFY_PLAYER_LIVING_MOTION_COMPOSITE.registerEvent((event) -> {
                 var player = event.getPlayerPatch().getOriginal();
@@ -604,6 +652,10 @@ public final class EpicFightCompat {
         event.getTypeEntry().put(
             ResourceLocation.fromNamespaceAndPath("swampwanderer", "gladiator_hatchets"),
             GLADIATOR_HATCHETS_PRESET
+        );
+        event.getTypeEntry().put(
+            ResourceLocation.fromNamespaceAndPath("swampwanderer", "goblin_slayer_partisan"),
+            GOBLIN_SLAYER_PARTISAN_PRESET
         );
         event.getTypeEntry().put(
             ResourceLocation.fromNamespaceAndPath("swampwanderer", "lich_katana_revolver"),

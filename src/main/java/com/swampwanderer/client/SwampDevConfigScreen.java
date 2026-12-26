@@ -99,6 +99,7 @@ public class SwampDevConfigScreen extends Screen {
         weaponItems.add(new WeaponItem("hive_crook", "Посох Вулика", SwampWandererMod.HIVE_CROOK));
         weaponItems.add(new WeaponItem("shadow_tanto", "Тіньове Танто", SwampWandererMod.SHADOW_TANTO));
         weaponItems.add(new WeaponItem("gladiator_hatchets", "Топірики Гладіатора", SwampWandererMod.GLADIATOR_HATCHETS));
+        weaponItems.add(new WeaponItem("goblin_slayer_partisan", "Партизан Вбивці", SwampWandererMod.GOBLIN_SLAYER_PARTISAN));
 
         armorItems.add(new ArmorItemEntry("apprentice_mage", "Учень-Маг (Старт)", () -> ArmorBalanceConfig.get().apprenticeMage,
             SwampWandererMod.APPRENTICE_MAGE_HELMET, SwampWandererMod.APPRENTICE_MAGE_CHESTPLATE,
@@ -345,6 +346,19 @@ public class SwampDevConfigScreen extends Screen {
             y = addNumField("+Швидк. (%)", x, y, w, minY, maxY, wc.gladiatorHatchetsFuryAtkSpeedBonusPct, v -> wc.gladiatorHatchetsFuryAtkSpeedBonusPct = Math.max(0.0, v));
             y = addNumField("+Урон (%)", x, y, w, minY, maxY, wc.gladiatorHatchetsFuryDamageBonusPct, v -> wc.gladiatorHatchetsFuryDamageBonusPct = Math.max(0.0, v));
             addNumField("+Вхідний (%)", x, y, w, minY, maxY, wc.gladiatorHatchetsFuryIncomingVulnPct, v -> wc.gladiatorHatchetsFuryIncomingVulnPct = Math.max(0.0, v));
+        } else if ("goblin_slayer_partisan".equals(id)) {
+            y = addNumField("Урон партизана", x, y, w, minY, maxY, wc.goblinSlayerPartisanDamage, v -> wc.goblinSlayerPartisanDamage = v);
+            y = addNumField("Швидк. атаки", x, y, w, minY, maxY, wc.goblinSlayerPartisanAttackSpeed, v -> wc.goblinSlayerPartisanAttackSpeed = v);
+            y = addNumField("Дальність", x, y, w, minY, maxY, wc.goblinSlayerPartisanRange, v -> wc.goblinSlayerPartisanRange = v);
+            y = addNumField("Броня (+)", x, y, w, minY, maxY, wc.goblinSlayerPartisanArmor, v -> wc.goblinSlayerPartisanArmor = v);
+            y = addNumField("Стійк. відкид.", x, y, w, minY, maxY, wc.goblinSlayerPartisanKnockbackRes, v -> wc.goblinSlayerPartisanKnockbackRes = v);
+            y = addNumField("Мана «Кличу»", x, y, w, minY, maxY, wc.goblinSlayerPartisanCallManaCost, v -> wc.goblinSlayerPartisanCallManaCost = v);
+            y = addNumField("КД (тіки)", x, y, w, minY, maxY, wc.goblinSlayerPartisanCallCooldownTicks, v -> wc.goblinSlayerPartisanCallCooldownTicks = (int) Math.max(0, Math.round(v)));
+            y = addNumField("Радіус (бл.)", x, y, w, minY, maxY, wc.goblinSlayerPartisanCallRadius, v -> wc.goblinSlayerPartisanCallRadius = Math.max(1.0, v));
+            y = addNumField("Дебаф (тіки)", x, y, w, minY, maxY, wc.goblinSlayerPartisanCallDebuffTicks, v -> wc.goblinSlayerPartisanCallDebuffTicks = (int) Math.max(0, Math.round(v)));
+            y = addNumField("Щит/ворог (HP)", x, y, w, minY, maxY, wc.goblinSlayerPartisanCallShieldPerEnemy, v -> wc.goblinSlayerPartisanCallShieldPerEnemy = Math.max(0.0, v));
+            y = addNumField("Макс. щит (HP)", x, y, w, minY, maxY, wc.goblinSlayerPartisanCallShieldMax, v -> wc.goblinSlayerPartisanCallShieldMax = Math.max(0.0, v));
+            addNumField("Тривал. щита (т)", x, y, w, minY, maxY, wc.goblinSlayerPartisanCallShieldDurationTicks, v -> wc.goblinSlayerPartisanCallShieldDurationTicks = (int) Math.max(0, Math.round(v)));
         } else {
             y = addNumField("Урон ікл", x, y, w, minY, maxY, wc.twinFangsDamage, v -> wc.twinFangsDamage = v);
             y = addNumField("Швидк. атаки", x, y, w, minY, maxY, wc.twinFangsAttackSpeed, v -> wc.twinFangsAttackSpeed = v);

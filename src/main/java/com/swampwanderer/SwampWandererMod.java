@@ -280,6 +280,7 @@ public class SwampWandererMod {
     public static final DeferredHolder<EntityType<?>, EntityType<ForgottenSwampWandererEntity>> FORGOTTEN_SWAMP_WANDERER = ENTITIES.register("forgotten_swamp_wanderer", () -> EntityType.Builder.of(ForgottenSwampWandererEntity::new, (MobCategory)MobCategory.MONSTER).sized(1.5f, 3.8f).clientTrackingRange(10).build("forgotten_swamp_wanderer"));
     public static final DeferredHolder<EntityType<?>, EntityType<com.swampwanderer.entity.ShadowAssassinEntity>> SHADOW_ASSASSIN = ENTITIES.register("shadow_assassin", () -> EntityType.Builder.of(com.swampwanderer.entity.ShadowAssassinEntity::new, MobCategory.MONSTER).sized(0.6f, 1.95f).clientTrackingRange(10).build("shadow_assassin"));
     public static final DeferredHolder<EntityType<?>, EntityType<com.swampwanderer.entity.GladiatorEntity>> GLADIATOR = ENTITIES.register("gladiator", () -> EntityType.Builder.of(com.swampwanderer.entity.GladiatorEntity::new, MobCategory.MONSTER).sized(0.6f, 1.95f).clientTrackingRange(10).build("gladiator"));
+    public static final DeferredHolder<EntityType<?>, EntityType<com.swampwanderer.entity.GoblinSlayerEntity>> GOBLIN_SLAYER = ENTITIES.register("goblin_slayer", () -> EntityType.Builder.of(com.swampwanderer.entity.GoblinSlayerEntity::new, MobCategory.MONSTER).sized(0.6f, 1.95f).clientTrackingRange(10).build("goblin_slayer"));
     public static final DeferredHolder<EntityType<?>, EntityType<ToxicGlobEntity>> TOXIC_GLOB = ENTITIES.register("toxic_glob", () -> EntityType.Builder.<ToxicGlobEntity>of(ToxicGlobEntity::new, MobCategory.MISC).sized(0.55f, 0.55f).clientTrackingRange(8).updateInterval(2).build("toxic_glob"));
     public static final DeferredHolder<EntityType<?>, EntityType<PetalProjectileEntity>> PETAL_PROJECTILE = ENTITIES.register("petal_projectile", () -> EntityType.Builder.<PetalProjectileEntity>of(PetalProjectileEntity::new, MobCategory.MISC).sized(0.6f, 0.45f).clientTrackingRange(8).updateInterval(2).build("petal_projectile"));
     public static final DeferredHolder<EntityType<?>, EntityType<RootLashProjectileEntity>> ROOT_LASH = ENTITIES.register("root_lash", () -> EntityType.Builder.<RootLashProjectileEntity>of(RootLashProjectileEntity::new, MobCategory.MISC).sized(0.55f, 0.55f).clientTrackingRange(8).updateInterval(2).build("root_lash"));
@@ -320,6 +321,8 @@ public class SwampWandererMod {
     public static final DeferredItem<TwinBogIronFangsOffhandItem> TWIN_BOG_IRON_FANGS_OFFHAND = ITEMS.register("twin_bog_iron_fangs_offhand", TwinBogIronFangsOffhandItem::new);
     public static final DeferredItem<com.swampwanderer.item.ShadowTantoItem> SHADOW_TANTO = ITEMS.register("shadow_tanto", com.swampwanderer.item.ShadowTantoItem::new);
     public static final DeferredItem<com.swampwanderer.item.GladiatorHatchetsItem> GLADIATOR_HATCHETS = ITEMS.register("gladiator_hatchets", com.swampwanderer.item.GladiatorHatchetsItem::new);
+    public static final DeferredItem<com.swampwanderer.item.GoblinSlayerPartisanItem> GOBLIN_SLAYER_PARTISAN = ITEMS.register("goblin_slayer_partisan", com.swampwanderer.item.GoblinSlayerPartisanItem::new);
+    public static final DeferredItem<Item> GOBLIN_SLAYER_SHIELD = ITEMS.register("goblin_slayer_shield", () -> new Item(new Item.Properties().stacksTo(1)));
     public static final DeferredItem<LichBlackKatanaItem> LICH_BLACK_KATANA = ITEMS.register("lich_black_katana", LichBlackKatanaItem::new);
     public static final DeferredItem<ChimeraYamatoItem> CHIMERA_YAMATO = ITEMS.register("chimera_yamato", ChimeraYamatoItem::new);
     public static final DeferredItem<Item> CHIMERA_YAMATO_SAYA = ITEMS.register("chimera_yamato_saya", () -> new Item(new Item.Properties().stacksTo(1)));
@@ -468,6 +471,7 @@ public class SwampWandererMod {
     public static final DeferredItem<DeferredSpawnEggItem> FORGOTTEN_SWAMP_WANDERER_SPAWN_EGG = ITEMS.register("forgotten_swamp_wanderer_spawn_egg", () -> new DeferredSpawnEggItem(FORGOTTEN_SWAMP_WANDERER, 1774608, 7220801, new Item.Properties()));
     public static final DeferredItem<DeferredSpawnEggItem> SHADOW_ASSASSIN_SPAWN_EGG = ITEMS.register("shadow_assassin_spawn_egg", () -> new DeferredSpawnEggItem(SHADOW_ASSASSIN, 0x16131F, 0x7B3FE4, new Item.Properties()));
     public static final DeferredItem<DeferredSpawnEggItem> GLADIATOR_SPAWN_EGG = ITEMS.register("gladiator_spawn_egg", () -> new DeferredSpawnEggItem(GLADIATOR, 0x8A5A2B, 0xB82424, new Item.Properties()));
+    public static final DeferredItem<DeferredSpawnEggItem> GOBLIN_SLAYER_SPAWN_EGG = ITEMS.register("goblin_slayer_spawn_egg", () -> new DeferredSpawnEggItem(GOBLIN_SLAYER, 0x3B4048, 0x8F1D24, new Item.Properties()));
     public static final DeferredItem<DeferredSpawnEggItem> TEST_DUMMY_1000_SPAWN_EGG = ITEMS.register("test_dummy_1000_spawn_egg", () -> new DeferredSpawnEggItem(TEST_DUMMY_1000, 0x4A7C59, 0xD4AF37, new Item.Properties()));
     public static final DeferredItem<DeferredSpawnEggItem> TEST_DUMMY_2000_SPAWN_EGG = ITEMS.register("test_dummy_2000_spawn_egg", () -> new DeferredSpawnEggItem(TEST_DUMMY_2000, 0x4A6B9E, 0xD4AF37, new Item.Properties()));
     public static final DeferredItem<DeferredSpawnEggItem> TEST_DUMMY_3000_SPAWN_EGG = ITEMS.register("test_dummy_3000_spawn_egg", () -> new DeferredSpawnEggItem(TEST_DUMMY_3000, 0x8E3B46, 0xD4AF37, new Item.Properties()));
@@ -478,9 +482,11 @@ public class SwampWandererMod {
             output.accept(FORGOTTEN_SWAMP_WANDERER_SPAWN_EGG.get());
             output.accept(SHADOW_ASSASSIN_SPAWN_EGG.get());
             output.accept(GLADIATOR_SPAWN_EGG.get());
+            output.accept(GOBLIN_SLAYER_SPAWN_EGG.get());
             output.accept(TWIN_BOG_IRON_FANGS.get());
             output.accept(SHADOW_TANTO.get());
             output.accept(GLADIATOR_HATCHETS.get());
+            output.accept(GOBLIN_SLAYER_PARTISAN.get());
             output.accept(FORGOTTEN_CROWN_MASK.get());
             output.accept(LICH_BLACK_KATANA.get());
             output.accept(CHIMERA_YAMATO.get());
@@ -498,6 +504,7 @@ public class SwampWandererMod {
             output.accept(TWIN_BOG_IRON_FANGS.get());
             output.accept(SHADOW_TANTO.get());
             output.accept(GLADIATOR_HATCHETS.get());
+            output.accept(GOBLIN_SLAYER_PARTISAN.get());
             output.accept(LICH_BLACK_KATANA.get());
             output.accept(CHIMERA_YAMATO.get());
             output.accept(BLOODSAND_BASTION.get());
@@ -679,6 +686,7 @@ public class SwampWandererMod {
         event.put((EntityType)FORGOTTEN_SWAMP_WANDERER.get(), ForgottenSwampWandererEntity.createAttributes().build());
         event.put((EntityType)SHADOW_ASSASSIN.get(), com.swampwanderer.entity.ShadowAssassinEntity.createAttributes().build());
         event.put((EntityType)GLADIATOR.get(), com.swampwanderer.entity.GladiatorEntity.createAttributes().build());
+        event.put((EntityType)GOBLIN_SLAYER.get(), com.swampwanderer.entity.GoblinSlayerEntity.createAttributes().build());
         event.put((EntityType)EXPLOSIVE_BUD.get(), ExplosiveBudEntity.createAttributes().build());
         event.put((EntityType)TEST_DUMMY_1000.get(), TestDummyEntity.createAttributes(1000.0).build());
         event.put((EntityType)TEST_DUMMY_2000.get(), TestDummyEntity.createAttributes(1000.0).build());

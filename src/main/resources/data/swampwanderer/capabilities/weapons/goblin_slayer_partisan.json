@@ -1,0 +1,11 @@
+{
+  "type": "swampwanderer:goblin_slayer_partisan",
+  "attributes": {
+    "common": {
+      "armor_negation": 16.0,
+      "impact": 2.2,
+      "max_strikes": 3,
+      "speed_bonus": 0.0
+    }
+  }
+}

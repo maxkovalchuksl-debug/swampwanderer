@@ -25,6 +25,7 @@ public final class SwampWandererClientEvents {
         event.registerEntityRenderer((EntityType) SwampWandererMod.FORGOTTEN_SWAMP_WANDERER.get(), ForgottenSwampWandererRenderer::new);
         event.registerEntityRenderer((EntityType) SwampWandererMod.SHADOW_ASSASSIN.get(), ShadowAssassinRenderer::new);
         event.registerEntityRenderer((EntityType) SwampWandererMod.GLADIATOR.get(), GladiatorRenderer::new);
+        event.registerEntityRenderer((EntityType) SwampWandererMod.GOBLIN_SLAYER.get(), GoblinSlayerRenderer::new);
         event.registerEntityRenderer((EntityType) SwampWandererMod.TOXIC_GLOB.get(), ctx -> new SimpleProjectileRenderer(ctx, 4880940, 0.45f));
         event.registerEntityRenderer((EntityType) SwampWandererMod.PETAL_PROJECTILE.get(), ctx -> new SimpleProjectileRenderer(ctx, 9388633, 0.3f));
         event.registerEntityRenderer((EntityType) SwampWandererMod.ROOT_LASH.get(), ctx -> new SimpleProjectileRenderer(ctx, 2373148, 0.4f));

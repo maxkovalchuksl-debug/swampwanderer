@@ -118,6 +118,9 @@ public final class ReforgeHelper {
         if (item instanceof com.swampwanderer.item.GladiatorHatchetsItem) {
             return ItemRarity.EPIC;
         }
+        if (item instanceof com.swampwanderer.item.GoblinSlayerPartisanItem) {
+            return ItemRarity.EPIC;
+        }
         if ("swampwanderer".equals(id.getNamespace())) {
             return ItemRarity.LEGENDARY;
         }

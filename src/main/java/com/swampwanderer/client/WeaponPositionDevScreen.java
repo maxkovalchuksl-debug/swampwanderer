@@ -84,11 +84,12 @@ public class WeaponPositionDevScreen extends Screen {
         weapons.add(new WeaponEntry("hive_crook", "Посох Вулика", new ItemStack(SwampWandererMod.HIVE_CROOK.get())));
         weapons.add(new WeaponEntry("shadow_tanto", "Тіньове Танто", new ItemStack(SwampWandererMod.SHADOW_TANTO.get())));
         weapons.add(new WeaponEntry("gladiator_hatchets", "Топірики Гладіатора", new ItemStack(SwampWandererMod.GLADIATOR_HATCHETS.get())));
+        weapons.add(new WeaponEntry("goblin_slayer_partisan", "Партизан і Щит", new ItemStack(SwampWandererMod.GOBLIN_SLAYER_PARTISAN.get())));
     }
 
     private boolean isTwinFangsSelected() {
         String id = weapons.get(selectedWeaponIdx).id();
-        return "twin_bog_iron_fangs".equals(id) || "shadow_tanto".equals(id) || "gladiator_hatchets".equals(id);
+        return "twin_bog_iron_fangs".equals(id) || "shadow_tanto".equals(id) || "gladiator_hatchets".equals(id) || "goblin_slayer_partisan".equals(id);
     }
 
     @Override
@@ -351,7 +352,10 @@ public class WeaponPositionDevScreen extends Screen {
 
     private void renderStandaloneWeapon(GuiGraphics g, float cx, float cy, float size) {
         if (minecraft == null) return;
-        ItemStack stack = weapons.get(selectedWeaponIdx).stack();
+        WeaponEntry entry = weapons.get(selectedWeaponIdx);
+        ItemStack stack = ("goblin_slayer_partisan".equals(entry.id()) && !editRightHand)
+            ? new ItemStack(SwampWandererMod.GOBLIN_SLAYER_SHIELD.get())
+            : entry.stack();
         WeaponTransformConfig.HandTransform t = currentTransform();
         PoseStack ps = g.pose();
         ps.pushPose();
