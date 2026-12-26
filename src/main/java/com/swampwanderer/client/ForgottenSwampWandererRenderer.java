@@ -72,15 +72,15 @@ extends GeoEntityRenderer<ForgottenSwampWandererEntity> {
                     poseStack.mulPose(Axis.ZP.rotationDegrees(34.0f));
                     poseStack.mulPose(Axis.XP.rotationDegrees(10.0f));
                     poseStack.mulPose(Axis.YP.rotationDegrees(-15.0f));
-                    poseStack.translate(0.0f, 0.05f, 0.0f);
-                    poseStack.scale(0.50f, 0.50f, 0.50f);
+                    poseStack.translate(0.0f, 0.08f, 0.0f);
+                    poseStack.scale(0.42f, 0.42f, 0.42f);
                     poseStack.mulPose(Axis.ZP.rotationDegrees(180.0f));
                 } else {
                     poseStack.mulPose(Axis.ZP.rotationDegrees(40.0f));
                     poseStack.mulPose(Axis.XP.rotationDegrees(-36.0f));
                     poseStack.mulPose(Axis.YP.rotationDegrees(22.0f));
-                    poseStack.translate(0.0f, -0.02f, 0.0f);
-                    poseStack.scale(0.46f, 0.46f, 0.46f);
+                    poseStack.translate(0.0f, 0.05f, 0.0f);
+                    poseStack.scale(0.40f, 0.40f, 0.40f);
                     poseStack.mulPose(Axis.ZP.rotationDegrees(180.0f));
                 }
                 super.renderStackForBone(poseStack, bone, stack, animatable, bufferSource, partialTick, packedLight, packedOverlay);
@@ -109,8 +109,6 @@ extends GeoEntityRenderer<ForgottenSwampWandererEntity> {
         // Twin daggers stay permanently impaled in torso/shoulder across all phases; hands remain bare claws
         model.getBone("dagger_rose").ifPresent(b -> b.setHidden(false));
         model.getBone("dagger_amber").ifPresent(b -> b.setHidden(false));
-        model.getBone("hand_dagger_rose").ifPresent(b -> b.setHidden(true));
-        model.getBone("hand_dagger_amber").ifPresent(b -> b.setHidden(true));
         super.preRender(poseStack, animatable, model, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, colour);
     }
 }
