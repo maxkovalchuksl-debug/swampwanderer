@@ -8,6 +8,7 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.EquipmentSlotGroup;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
@@ -35,7 +36,8 @@ import java.util.Map;
  */
 @EventBusSubscriber(modid = SwampWandererMod.MODID, bus = EventBusSubscriber.Bus.GAME)
 public final class ArmorDefenseHandler {
-    private static final double K_CONSTANT = 20.0;
+    private static final double K_PLAYER = 20.0;
+    private static final double K_MOB = 50.0;
     private static final double MAX_DR = 0.90;
 
     private record ArmorPieceStats(double armor, double toughness, double magicResist, double hpArmor, boolean tiered, EquipmentSlotGroup slot) {}
@@ -225,13 +227,13 @@ public final class ArmorDefenseHandler {
             if (source.is(DamageTypeTags.IS_FIRE)) {
                 mr += Math.max(0.0, getAttr(target, SwampWandererMod.FIRE_RESIST));
             }
-            dr = hyperbolicDr(mr);
+            dr = hyperbolicDr(mr, target);
         } else if (!source.is(DamageTypeTags.BYPASSES_ARMOR)) {
             dr = hyperbolicDr(computePhysicalArmorEff(
                 target,
                 source.is(DamageTypeTags.IS_PROJECTILE),
                 source.is(DamageTypeTags.IS_EXPLOSION)
-            ));
+            ), target);
         } else {
             return;
         }
@@ -245,14 +247,14 @@ public final class ArmorDefenseHandler {
         if (target == null) {
             return 0.0;
         }
-        return hyperbolicDr(computePhysicalArmorEff(target, false, false));
+        return hyperbolicDr(computePhysicalArmorEff(target, false, false), target);
     }
 
     public static double getMagicDamageReduction(LivingEntity target) {
         if (target == null) {
             return 0.0;
         }
-        return hyperbolicDr(Math.max(0.0, getAttr(target, SwampWandererMod.MAGIC_RESIST)));
+        return hyperbolicDr(Math.max(0.0, getAttr(target, SwampWandererMod.MAGIC_RESIST)), target);
     }
 
     private static double computePhysicalArmorEff(LivingEntity target, boolean isProjectile, boolean isExplosion) {
@@ -273,11 +275,12 @@ public final class ArmorDefenseHandler {
         return Math.max(0.0, (armorBaseAndEnchant + 0.5 * toughness + extraArmor) * buffAndShredScale);
     }
 
-    private static double hyperbolicDr(double effectiveStat) {
+    private static double hyperbolicDr(double effectiveStat, LivingEntity target) {
         if (effectiveStat <= 0.0) {
             return 0.0;
         }
-        return Math.min(MAX_DR, effectiveStat / (effectiveStat + K_CONSTANT));
+        double k = (target instanceof Player) ? K_PLAYER : K_MOB;
+        return Math.min(MAX_DR, effectiveStat / (effectiveStat + k));
     }
 
     private static boolean isMagicSource(DamageSource source) {

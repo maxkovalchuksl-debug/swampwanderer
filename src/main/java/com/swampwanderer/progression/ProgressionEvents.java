@@ -90,6 +90,7 @@ public final class ProgressionEvents {
             ProgressionConfigManager.applyToPlayer(player);
             player.setHealth(player.getMaxHealth());
             IronsSpellbooksCompat.restoreFullMana(player);
+            EpicFightSkillBridge.restoreFullStamina(player);
             player.getPersistentData().putInt("swampwanderer_respawn_fill_ticks", 3);
             IronsSpellbooksCompat.unlockEldritchSpells(player);
             ProgressionNetwork.syncTo(player);
@@ -113,6 +114,7 @@ public final class ProgressionEvents {
                 player.getPersistentData().putInt("swampwanderer_respawn_fill_ticks", respawnFill - 1);
                 player.setHealth(player.getMaxHealth());
                 IronsSpellbooksCompat.restoreFullMana(player);
+                EpicFightSkillBridge.restoreFullStamina(player);
             }
             EpicFightSkillBridge.tickCoexistingSkills(player);
             com.swampwanderer.item.WayfarerWarriorArmorItem.updateSetBonus(player);

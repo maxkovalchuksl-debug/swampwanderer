@@ -233,8 +233,16 @@ public final class EpicFightCompat {
         ShadowAssassinEpicFightPatch.playSkillAnimation(mob, kind);
     }
 
+    public static boolean isShadowAssassinInAction(com.swampwanderer.entity.ShadowAssassinEntity mob) {
+        return ShadowAssassinEpicFightPatch.isInAction(mob);
+    }
+
     public static void playGladiatorAnim(com.swampwanderer.entity.GladiatorEntity mob, int kind) {
         GladiatorEpicFightPatch.playSkillAnimation(mob, kind);
+    }
+
+    public static boolean isGladiatorInAction(com.swampwanderer.entity.GladiatorEntity mob) {
+        return GladiatorEpicFightPatch.isInAction(mob);
     }
 
     private static final class ClientHooks {

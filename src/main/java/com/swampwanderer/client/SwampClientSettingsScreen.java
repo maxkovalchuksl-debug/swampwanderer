@@ -9,14 +9,14 @@ import net.minecraft.network.chat.Component;
  * Unified Client Settings screen (#39) — opens via key O.
  * Toggles floating damage numbers, Party HUD mode, Proc bar, key hints, screen flash,
  * combat audio volume, and launches the Drag & Drop HUD Layout Editor (#38).
- * Uses strictly InventoryThemeConfig colors.
+ * Uses strictly InventoryThemeConfig colors and bundled Ukrainian translations.
  */
 public class SwampClientSettingsScreen extends Screen {
     private static final int PANEL_W = 246;
     private static final int PANEL_H = 222;
 
     public SwampClientSettingsScreen() {
-        super(Component.translatable("screen.swampwanderer.settings.title"));
+        super(ProgressionLocalization.tr("screen.swampwanderer.settings.title"));
     }
 
     @Override
@@ -64,7 +64,7 @@ public class SwampClientSettingsScreen extends Screen {
         }));
         y += 22;
         this.addRenderableWidget(Button.builder(
-            Component.translatable("screen.swampwanderer.settings.open_editor"),
+            ProgressionLocalization.tr("screen.swampwanderer.settings.open_editor"),
             b -> {
                 ClientHudConfig.save();
                 if (this.minecraft != null) {
@@ -76,14 +76,14 @@ public class SwampClientSettingsScreen extends Screen {
 
         int half = (bw - 6) / 2;
         this.addRenderableWidget(Button.builder(
-            Component.translatable("screen.swampwanderer.hud_editor.reset"),
+            ProgressionLocalization.tr("screen.swampwanderer.hud_editor.reset"),
             b -> {
                 cfg.resetAll();
                 rebuildButtons();
             }
         ).bounds(bx, y, half, 20).build());
         this.addRenderableWidget(Button.builder(
-            Component.translatable("screen.swampwanderer.hud_editor.done"),
+            ProgressionLocalization.tr("screen.swampwanderer.hud_editor.done"),
             b -> {
                 ClientHudConfig.save();
                 if (this.minecraft != null) {
@@ -94,13 +94,13 @@ public class SwampClientSettingsScreen extends Screen {
     }
 
     private Button toggleBtn(int x, int y, int w, String key, boolean state, Runnable action) {
-        Component stateTxt = Component.translatable(state ? "screen.swampwanderer.settings.on" : "screen.swampwanderer.settings.off");
-        Component label = Component.translatable(key, stateTxt);
+        Component stateTxt = ProgressionLocalization.tr(state ? "screen.swampwanderer.settings.on" : "screen.swampwanderer.settings.off");
+        Component label = ProgressionLocalization.tr(key, stateTxt);
         return Button.builder(label, b -> action.run()).bounds(x, y, w, 20).build();
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         int px = (this.width - PANEL_W) / 2;
         int py = (this.height - PANEL_H) / 2;
         g.fill(0, 0, this.width, this.height, InventoryThemeConfig.withAlpha(InventoryThemeConfig.panelAlt(), 0x70));
@@ -111,7 +111,14 @@ public class SwampClientSettingsScreen extends Screen {
         g.fill(px, py, px + 1, py + PANEL_H, br);
         g.fill(px + PANEL_W - 1, py, px + PANEL_W, py + PANEL_H, br);
         g.drawCenteredString(this.font, this.title, this.width / 2, py + 10, InventoryThemeConfig.accent());
-        super.render(g, mouseX, mouseY, partialTick);
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        this.renderBackground(g, mouseX, mouseY, partialTick);
+        for (var r : this.renderables) {
+            r.render(g, mouseX, mouseY, partialTick);
+        }
     }
 
     @Override

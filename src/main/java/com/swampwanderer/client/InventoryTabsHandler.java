@@ -155,6 +155,9 @@ public final class InventoryTabsHandler {
     private static final int LEFT_ENTITY_H = 98;
     private static final ResourceLocation ISS_MANA_OVERLAY_ID =
         ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "mana_overlay");
+    private static final ResourceLocation APPLESKIN_FOOD_OFFSET_ID =
+        ResourceLocation.fromNamespaceAndPath("appleskin", "food_offset");
+    private static boolean manaBarDrawnThisFrame = false;
 
     private static boolean craftingMode = false;
     private static final SharedBagGrid SHARED_BAG_GRID = new SharedBagGrid();
@@ -168,11 +171,7 @@ public final class InventoryTabsHandler {
     private static boolean chatPoseShifted = false;
     private static long lastDodgeTapMs = 0L;
     private static int lichStepDistance = 3;
-    private static long pendingLichStepAtMs = 0L;
-    private static net.minecraft.nbt.CompoundTag pendingLichStepArgs = null;
-    private static boolean altUsedForScroll = false;
     private static boolean wasDodgeDownLich = false;
-    private static long dodgeDownSinceMs = 0L;
     private static boolean lastSentShadowStepHold = false;
     private static float lastShadowStepMoveYaw = Float.NaN;
 
@@ -523,32 +522,6 @@ public final class InventoryTabsHandler {
         }
         boolean dodgeDownNow = yesman.epicfight.client.input.EpicFightKeyMappings.DODGE.isDown();
         if (holdingLichKatana) {
-            long tickNow = System.currentTimeMillis();
-            if (dodgeDownNow && !wasDodgeDownLich) {
-                dodgeDownSinceMs = tickNow;
-            }
-            if (!dodgeDownNow && wasDodgeDownLich) {
-                // Released Alt: if it was used for scrolling or held >240ms, swallow cleanly without dashing
-                if (altUsedForScroll || (tickNow - dodgeDownSinceMs > 240L)) {
-                    altUsedForScroll = false;
-                    pendingLichStepAtMs = 0L;
-                    pendingLichStepArgs = null;
-                }
-            }
-            // If Alt is held longer than 240ms, cancel any pending single-tap step (player is holding Alt to scroll!)
-            if (dodgeDownNow && pendingLichStepAtMs != 0L && (tickNow - dodgeDownSinceMs > 240L)) {
-                pendingLichStepAtMs = 0L;
-                pendingLichStepArgs = null;
-            }
-
-            // Only fire buffered single-tap step when Alt is NOT being held (so holding Alt + scroll never dashes)
-            if (pendingLichStepAtMs != 0L && !dodgeDownNow && tickNow >= pendingLichStepAtMs && pendingLichStepArgs != null) {
-                net.minecraft.nbt.CompoundTag sendArgs = pendingLichStepArgs;
-                pendingLichStepAtMs = 0L;
-                pendingLichStepArgs = null;
-                PacketDistributor.sendToServer(new GodOfWarDodgePayload(false, sendArgs));
-            }
-
             var lp = yesman.epicfight.world.capabilities.EpicFightCapabilities.getEntityPatch(
                 mc.player,
                 yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch.class
@@ -560,8 +533,6 @@ public final class InventoryTabsHandler {
             }
             if (inShadow && mc.options.keyShift.isDown()) {
                 lastSentShadowStepHold = false;
-                pendingLichStepAtMs = 0L;
-                pendingLichStepArgs = null;
                 var v = mc.player.getDeltaMovement();
                 mc.player.setDeltaMovement(v.x * 0.2, 0.0, v.z * 0.2);
                 net.minecraft.nbt.CompoundTag cancelArgs = new net.minecraft.nbt.CompoundTag();
@@ -578,9 +549,6 @@ public final class InventoryTabsHandler {
                 }
             }
         } else {
-            altUsedForScroll = false;
-            pendingLichStepAtMs = 0L;
-            pendingLichStepArgs = null;
             if (lastSentShadowStepHold) {
                 lastSentShadowStepHold = false;
                 net.minecraft.nbt.CompoundTag holdArgs = new net.minecraft.nbt.CompoundTag();
@@ -612,20 +580,8 @@ public final class InventoryTabsHandler {
                     continue;
                 }
             }
-            boolean isDoubleTap;
-            if (holdingLichKatana) {
-                if (pendingLichStepAtMs != 0L && now <= pendingLichStepAtMs + 60L && !altUsedForScroll) {
-                    isDoubleTap = true;
-                    pendingLichStepAtMs = 0L;
-                    pendingLichStepArgs = null;
-                    lastDodgeTapMs = 0L;
-                } else {
-                    isDoubleTap = false;
-                }
-            } else {
-                isDoubleTap = (now - lastDodgeTapMs) <= 380L;
-                lastDodgeTapMs = isDoubleTap ? 0L : now;
-            }
+            boolean isDoubleTap = (now - lastDodgeTapMs) <= 380L;
+            lastDodgeTapMs = isDoubleTap ? 0L : now;
             if (isDoubleTap) {
                 net.minecraft.client.sounds.SoundManager sm = mc.getSoundManager();
                 for (ResourceLocation soundId : EpicFightSkillBridge.getDodgeSoundIds()) {
@@ -703,11 +659,8 @@ public final class InventoryTabsHandler {
             if (holdingLichKatana && !isDoubleTap) {
                 args.putInt("stepDist", lichStepDistance);
                 args.putFloat("faceYaw", getAimYaw(mc));
-                pendingLichStepAtMs = now + 180L;
-                pendingLichStepArgs = args;
-            } else {
-                PacketDistributor.sendToServer(new GodOfWarDodgePayload(isDoubleTap, args));
             }
+            PacketDistributor.sendToServer(new GodOfWarDodgePayload(isDoubleTap, args));
         }
     }
 
@@ -727,10 +680,6 @@ public final class InventoryTabsHandler {
         if (dy == 0.0) {
             return;
         }
-        // Mark Alt as used for scroll adjustment so releasing Alt never triggers a dash
-        altUsedForScroll = true;
-        pendingLichStepAtMs = 0L;
-        pendingLichStepArgs = null;
         int next = net.minecraft.util.Mth.clamp(lichStepDistance + (dy > 0 ? 1 : -1), 1, 4);
         if (next != lichStepDistance) {
             lichStepDistance = next;
@@ -1955,6 +1904,11 @@ public final class InventoryTabsHandler {
         g.pose().popPose();
     }
 
+    @SubscribeEvent
+    public static void onRenderGuiPre(net.neoforged.neoforge.client.event.RenderGuiEvent.Pre event) {
+        manaBarDrawnThisFrame = false;
+    }
+
     @SubscribeEvent(priority = EventPriority.HIGH)
     public static void onRenderGuiLayerPre(net.neoforged.neoforge.client.event.RenderGuiLayerEvent.Pre event) {
         Minecraft mc = Minecraft.getInstance();
@@ -2008,7 +1962,10 @@ public final class InventoryTabsHandler {
             return;
         }
 
-        if (layer.equals(net.neoforged.neoforge.client.gui.VanillaGuiLayers.FOOD_LEVEL) && IronsSpellbooksCompat.isLoaded()) {
+        if (!manaBarDrawnThisFrame
+                && (layer.equals(APPLESKIN_FOOD_OFFSET_ID) || layer.equals(net.neoforged.neoforge.client.gui.VanillaGuiLayers.FOOD_LEVEL))
+                && IronsSpellbooksCompat.isLoaded()) {
+            manaBarDrawnThisFrame = true;
             int maxMana = BuiltInRegistries.ATTRIBUTE.getHolder(ResourceLocation.fromNamespaceAndPath("irons_spellbooks", "max_mana"))
                 .map(attr -> (int) Math.round(mc.player.getAttributeValue(attr)))
                 .orElse(0);

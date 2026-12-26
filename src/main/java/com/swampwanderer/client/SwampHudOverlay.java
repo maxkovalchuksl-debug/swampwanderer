@@ -1,5 +1,6 @@
 package com.swampwanderer.client;
 
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.swampwanderer.SwampWandererMod;
@@ -27,6 +28,7 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
@@ -313,7 +315,7 @@ public final class SwampHudOverlay {
                 g.drawString(font, fxTxt, cardW - font.width(fxTxt) - 3, cy + 24, fxCol, false);
             } else if (isTank) {
                 String status = m.aggroCount() > 0
-                    ? Component.translatable("hud.swampwanderer.party.aggro", m.aggroCount()).getString()
+                    ? ProgressionLocalization.tr("hud.swampwanderer.party.aggro", m.aggroCount()).getString()
                     : Math.round(m.hp()) + "/" + Math.round(m.maxHp());
                 int stCol = m.aggroCount() > 0 ? InventoryThemeConfig.statusWarning() : InventoryThemeConfig.textDim();
                 g.drawString(font, status, 3, cy + 16, stCol, false);
@@ -394,69 +396,243 @@ public final class SwampHudOverlay {
         g.pose().popPose();
     }
 
+    private enum HintAction {
+        QUEN, BACKSTAB, REVOLVER, SHADOW_STEP,
+        GUARD, VISCOUS_ARMOR, TRIDENT_THROW,
+        YAMATO_CHARGE, JUDGEMENT_CUT,
+        SPELL_WHEEL, SPELL_CAST,
+        FANG_HOOK, ROOT_PULL,
+        BERSERK_HEAVY
+    }
+
+    private enum HintInput {
+        LMB, RMB, M4, M5, RMB_LMB, SHIFT_RMB, ALT, V_KEY, G_KEY
+    }
+
+    private record IconHint(HintAction action, HintInput input) {}
+
+    private static ResourceLocation guiTex(String name) {
+        return ResourceLocation.fromNamespaceAndPath(SwampWandererMod.MODID, "textures/gui/" + name);
+    }
+
+    private static final ResourceLocation TEX_BACKSTAB = guiTex("hud_backstab.png");
+    private static final ResourceLocation TEX_REVOLVER = guiTex("revolver_cylinder_6.png");
+    private static final ResourceLocation TEX_SHADOW_STEP = guiTex("spec_sub_assassin.png");
+    private static final ResourceLocation TEX_DEFENSE = guiTex("magic_cat_defense.png");
+    private static final ResourceLocation TEX_VISCOUS = guiTex("spec_perk_tank_1.png");
+    private static final ResourceLocation TEX_TRIDENT = guiTex("spec_perk_warrior_1.png");
+    private static final ResourceLocation TEX_YAMATO = guiTex("spec_perk_duelist_1.png");
+    private static final ResourceLocation TEX_CRIT = guiTex("hud_crit.png");
+    private static final ResourceLocation TEX_SPELL_WHEEL = guiTex("magic_cat_all.png");
+    private static final ResourceLocation TEX_SPELL_CAST = guiTex("magic_cat_attack.png");
+    private static final ResourceLocation TEX_ROOT = guiTex("weapon_ability_root.png");
+    private static final ResourceLocation TEX_BERSERK = guiTex("spec_sub_berserk.png");
+
     private static void renderKeyHints(GuiGraphics g, Minecraft mc, int sw, int sh, ClientHudConfig cfg, PlayerClassData cd) {
-        List<Component> lines = buildKeyHintLines(mc.player.getMainHandItem(), cd);
-        if (lines.isEmpty()) {
+        List<IconHint> hints = buildIconHints(mc.player.getMainHandItem(), cd);
+        if (hints.isEmpty()) {
             return;
         }
-        Font font = mc.font;
-        int maxW = 0;
-        for (Component c : lines) {
-            maxW = Math.max(maxW, font.width(c));
-        }
-        int pad = 4;
-        int boxW = maxW + pad * 2;
-        int boxH = lines.size() * 10 + pad * 2 - 2;
+        int tileW = 18;
+        int tileH = 22;
+        int gap = 2;
+        int pad = 2;
+        int boxW = hints.size() * tileW + (hints.size() - 1) * gap + pad * 2;
+        int boxH = tileH + pad * 2;
 
         ClientHudConfig.WidgetLayout wl = cfg.layout(ClientHudConfig.W_HINTS);
         float scale = Mth.clamp(wl.scale, 0.6f, 1.6f);
         int[] pos = cfg.resolvePos(ClientHudConfig.W_HINTS, sw, sh, Math.round(boxW * scale), Math.round(boxH * scale));
 
         g.pose().pushPose();
-        g.pose().translate(pos[0], pos[1], 0);
+        g.pose().translate(pos[0], pos[1], 300.0f);
         g.pose().scale(scale, scale, 1.0f);
 
         g.fillGradient(0, 0, boxW, boxH,
-            InventoryThemeConfig.withAlpha(InventoryThemeConfig.panelTop(), 0xB8),
-            InventoryThemeConfig.withAlpha(InventoryThemeConfig.panelBottom(), 0xB8)
+            InventoryThemeConfig.withAlpha(InventoryThemeConfig.panelTop(), 0xC8),
+            InventoryThemeConfig.withAlpha(InventoryThemeConfig.panelBottom(), 0xC8)
         );
-        int border = InventoryThemeConfig.borderSoft(0xB0);
+        int border = InventoryThemeConfig.borderSoft(0xC0);
         g.fill(0, 0, boxW, 1, border);
         g.fill(0, boxH - 1, boxW, boxH, border);
         g.fill(0, 0, 1, boxH, border);
         g.fill(boxW - 1, 0, boxW, boxH, border);
 
-        int y = pad;
-        for (Component c : lines) {
-            g.drawString(font, c, pad, y, InventoryThemeConfig.textDim(), false);
-            y += 10;
+        int slotBg = InventoryThemeConfig.withAlpha(InventoryThemeConfig.slotBg(), 0xB0);
+        int slotBr = InventoryThemeConfig.borderSoft(0x70);
+        for (int i = 0; i < hints.size(); i++) {
+            IconHint hint = hints.get(i);
+            int tx = pad + i * (tileW + gap);
+            int ty = pad;
+            g.fill(tx, ty, tx + tileW, ty + tileH, slotBg);
+            g.fill(tx, ty, tx + tileW, ty + 1, slotBr);
+            g.fill(tx, ty + tileH - 1, tx + tileW, ty + tileH, slotBr);
+            g.fill(tx, ty, tx + 1, ty + tileH, slotBr);
+            g.fill(tx + tileW - 1, ty, tx + tileW, ty + tileH, slotBr);
+
+            drawActionIcon(g, hint.action(), tx + 3, ty + 1);
+            drawInputIcon(g, hint.input(), tx, ty + 13, tileW);
         }
         g.pose().popPose();
     }
 
-    private static List<Component> buildKeyHintLines(ItemStack main, PlayerClassData cd) {
-        List<Component> lines = new ArrayList<>();
+    private static List<IconHint> buildIconHints(ItemStack main, PlayerClassData cd) {
+        List<IconHint> hints = new ArrayList<>();
         String itemPath = main.isEmpty() ? "" : BuiltInRegistries.ITEM.getKey(main.getItem()).getPath();
         if (main.getItem() instanceof LichBlackKatanaItem) {
-            lines.add(Component.translatable("hud.swampwanderer.hint.lich_1"));
-            lines.add(Component.translatable("hud.swampwanderer.hint.lich_2"));
+            hints.add(new IconHint(HintAction.QUEN, HintInput.RMB));
+            hints.add(new IconHint(HintAction.BACKSTAB, HintInput.M5));
+            hints.add(new IconHint(HintAction.REVOLVER, HintInput.RMB_LMB));
+            hints.add(new IconHint(HintAction.SHADOW_STEP, HintInput.ALT));
         } else if (main.getItem() instanceof BloodsandBastionItem) {
-            lines.add(Component.translatable("hud.swampwanderer.hint.bastion_1"));
-            lines.add(Component.translatable("hud.swampwanderer.hint.bastion_2"));
+            hints.add(new IconHint(HintAction.GUARD, HintInput.RMB));
+            hints.add(new IconHint(HintAction.VISCOUS_ARMOR, HintInput.SHIFT_RMB));
+            hints.add(new IconHint(HintAction.TRIDENT_THROW, HintInput.M4));
         } else if (main.getItem() instanceof ChimeraYamatoItem) {
-            lines.add(Component.translatable("hud.swampwanderer.hint.yamato_1"));
+            hints.add(new IconHint(HintAction.YAMATO_CHARGE, HintInput.M4));
+            hints.add(new IconHint(HintAction.JUDGEMENT_CUT, HintInput.M5));
         } else if (main.getItem() instanceof HiveCrookItem || itemPath.contains("staff")) {
-            lines.add(Component.translatable("hud.swampwanderer.hint.staff_1"));
+            hints.add(new IconHint(HintAction.SPELL_WHEEL, HintInput.M4));
+            hints.add(new IconHint(HintAction.SPELL_CAST, HintInput.M5));
         } else if (main.getItem() instanceof TwinBogIronFangsItem) {
-            lines.add(Component.translatable("hud.swampwanderer.hint.fangs_1"));
+            hints.add(new IconHint(HintAction.FANG_HOOK, HintInput.RMB));
+            hints.add(new IconHint(HintAction.ROOT_PULL, HintInput.M4));
         } else {
-            lines.add(Component.translatable("hud.swampwanderer.hint.general_1"));
+            hints.add(new IconHint(HintAction.GUARD, HintInput.RMB));
+            hints.add(new IconHint(HintAction.SPELL_CAST, HintInput.V_KEY));
         }
         if (cd.isSubclassActive(SubclassType.BERSERK)) {
-            lines.add(Component.translatable("hud.swampwanderer.hint.berserk"));
+            hints.add(new IconHint(HintAction.BERSERK_HEAVY, HintInput.G_KEY));
         }
-        lines.add(Component.translatable("hud.swampwanderer.hint.settings"));
-        return lines;
+        return hints;
+    }
+
+    private static void drawActionIcon(GuiGraphics g, HintAction action, int x, int y) {
+        if (action == HintAction.FANG_HOOK) {
+            int acc = InventoryThemeConfig.accent();
+            int hi = InventoryThemeConfig.textBright();
+            // Twin curved fang/hook pixel icon (12x12)
+            g.fill(x + 2, y + 1, x + 4, y + 4, hi);
+            g.fill(x + 1, y + 4, x + 3, y + 7, hi);
+            g.fill(x + 2, y + 7, x + 5, y + 9, acc);
+            g.fill(x + 4, y + 9, x + 5, y + 11, acc);
+            g.fill(x + 8, y + 1, x + 10, y + 4, hi);
+            g.fill(x + 9, y + 4, x + 11, y + 7, hi);
+            g.fill(x + 7, y + 7, x + 10, y + 9, acc);
+            g.fill(x + 7, y + 9, x + 8, y + 11, acc);
+            return;
+        }
+        ResourceLocation tex = switch (action) {
+            case BACKSTAB -> TEX_BACKSTAB;
+            case REVOLVER -> TEX_REVOLVER;
+            case SHADOW_STEP -> TEX_SHADOW_STEP;
+            case GUARD, QUEN -> TEX_DEFENSE;
+            case VISCOUS_ARMOR -> TEX_VISCOUS;
+            case TRIDENT_THROW -> TEX_TRIDENT;
+            case YAMATO_CHARGE -> TEX_YAMATO;
+            case JUDGEMENT_CUT -> TEX_CRIT;
+            case SPELL_WHEEL -> TEX_SPELL_WHEEL;
+            case SPELL_CAST -> TEX_SPELL_CAST;
+            case ROOT_PULL -> TEX_ROOT;
+            case BERSERK_HEAVY -> TEX_BERSERK;
+            case FANG_HOOK -> TEX_ROOT;
+        };
+        RenderSystem.enableBlend();
+        g.blit(tex, x, y, 0, 0, 12, 12, 12, 12);
+        RenderSystem.disableBlend();
+        if (action == HintAction.QUEN) {
+            int acc = InventoryThemeConfig.accent();
+            g.fill(x + 3, y, x + 9, y + 1, acc);
+            g.fill(x, y + 3, x + 1, y + 8, acc);
+            g.fill(x + 11, y + 3, x + 12, y + 8, acc);
+            g.fill(x + 4, y + 11, x + 8, y + 12, acc);
+        }
+    }
+
+    private static void drawInputIcon(GuiGraphics g, HintInput input, int tx, int y, int tileW) {
+        int acc = InventoryThemeConfig.accent();
+        switch (input) {
+            case LMB -> drawMouseIcon(g, tx + (tileW - 9) / 2, y, true, false, false, false);
+            case RMB -> drawMouseIcon(g, tx + (tileW - 9) / 2, y, false, true, false, false);
+            case M4 -> drawMouseIcon(g, tx + (tileW - 9) / 2, y, false, false, true, false);
+            case M5 -> drawMouseIcon(g, tx + (tileW - 9) / 2, y, false, false, false, true);
+            case RMB_LMB -> drawMouseIcon(g, tx + (tileW - 9) / 2, y, true, true, false, false);
+            case SHIFT_RMB -> {
+                int sx = tx + 1;
+                drawKeycap(g, sx, y, 7, 8);
+                // Hollow upward Shift arrow glyph
+                g.fill(sx + 3, y + 1, sx + 4, y + 2, acc);
+                g.fill(sx + 2, y + 2, sx + 5, y + 3, acc);
+                g.fill(sx + 1, y + 3, sx + 6, y + 4, acc);
+                g.fill(sx + 2, y + 4, sx + 5, y + 6, acc);
+                drawMouseIcon(g, tx + 9, y - 1, false, true, false, false);
+            }
+            case ALT -> {
+                int kx = tx + (tileW - 11) / 2;
+                drawKeycap(g, kx, y, 11, 8);
+                // Option/Alt stepped bar glyph
+                g.fill(kx + 2, y + 2, kx + 4, y + 3, acc);
+                g.fill(kx + 4, y + 3, kx + 5, y + 4, acc);
+                g.fill(kx + 5, y + 4, kx + 6, y + 5, acc);
+                g.fill(kx + 6, y + 5, kx + 9, y + 6, acc);
+                g.fill(kx + 6, y + 2, kx + 9, y + 3, acc);
+            }
+            case V_KEY -> {
+                int kx = tx + (tileW - 9) / 2;
+                drawKeycap(g, kx, y, 9, 8);
+                // Pixel V glyph (5x5)
+                g.fill(kx + 2, y + 1, kx + 3, y + 4, acc);
+                g.fill(kx + 6, y + 1, kx + 7, y + 4, acc);
+                g.fill(kx + 3, y + 4, kx + 4, y + 5, acc);
+                g.fill(kx + 5, y + 4, kx + 6, y + 5, acc);
+                g.fill(kx + 4, y + 5, kx + 5, y + 6, acc);
+            }
+            case G_KEY -> {
+                int kx = tx + (tileW - 9) / 2;
+                drawKeycap(g, kx, y, 9, 8);
+                // Pixel G glyph (5x5)
+                g.fill(kx + 3, y + 1, kx + 7, y + 2, acc);
+                g.fill(kx + 2, y + 2, kx + 3, y + 5, acc);
+                g.fill(kx + 3, y + 5, kx + 7, y + 6, acc);
+                g.fill(kx + 6, y + 3, kx + 7, y + 5, acc);
+                g.fill(kx + 5, y + 3, kx + 6, y + 4, acc);
+            }
+        }
+    }
+
+    private static void drawKeycap(GuiGraphics g, int x, int y, int w, int h) {
+        int top = InventoryThemeConfig.border();
+        int bot = InventoryThemeConfig.panelBottom();
+        int mid = InventoryThemeConfig.panelTop();
+        g.fill(x, y, x + w, y + h, mid);
+        g.fill(x, y, x + w, y + 1, top);
+        g.fill(x, y, x + 1, y + h - 1, top);
+        g.fill(x, y + h - 1, x + w, y + h, bot);
+        g.fill(x + w - 1, y + 1, x + w, y + h, bot);
+    }
+
+    private static void drawMouseIcon(GuiGraphics g, int mx, int my, boolean litLmb, boolean litRmb, boolean litM4, boolean litM5) {
+        int br = InventoryThemeConfig.border();
+        int body = InventoryThemeConfig.panelAlt();
+        int dim = InventoryThemeConfig.textDim();
+        int acc = InventoryThemeConfig.accent();
+
+        // Outer body outline (6x9 shifted +2 right so thumb buttons sit cleanly on left edge)
+        g.fill(mx + 2, my, mx + 8, my + 1, br);
+        g.fill(mx + 2, my + 8, mx + 8, my + 9, br);
+        g.fill(mx + 1, my + 1, mx + 2, my + 8, br);
+        g.fill(mx + 8, my + 1, mx + 9, my + 8, br);
+        g.fill(mx + 2, my + 1, mx + 8, my + 8, body);
+
+        // Split LMB / RMB zones
+        g.fill(mx + 2, my + 1, mx + 4, my + 4, litLmb ? acc : dim);
+        g.fill(mx + 5, my + 1, mx + 8, my + 4, litRmb ? acc : dim);
+        g.fill(mx + 4, my + 1, mx + 5, my + 4, body);
+        g.fill(mx + 2, my + 4, mx + 8, my + 5, br);
+
+        // Left-side thumb buttons: upper = M5, lower = M4
+        g.fill(mx, my + 2, mx + 1, my + 4, litM5 ? acc : dim);
+        g.fill(mx, my + 5, mx + 1, my + 7, litM4 ? acc : dim);
     }
 
     private static void renderDownedOverlay(GuiGraphics g, Minecraft mc, int sw, int sh) {
@@ -477,7 +653,7 @@ public final class SwampHudOverlay {
             g.fill(x + boxW - 1, y, x + boxW, y + boxH, border);
 
             String key = self.phase() == 2 ? "hud.swampwanderer.downed.phase2" : "hud.swampwanderer.downed.phase1";
-            Component title = Component.translatable(key, Math.max(0, self.ticksLeft() / 20));
+            Component title = ProgressionLocalization.tr(key, Math.max(0, self.ticksLeft() / 20));
             g.drawCenteredString(mc.font, title, sw / 2, y + 5, InventoryThemeConfig.textBright());
 
             int barX = x + 10;
@@ -498,7 +674,7 @@ public final class SwampHudOverlay {
                 ClientDownedInfo info = DOWNED_ENTITIES.get(aimed.getId());
                 if (info != null) {
                     String key = info.phase() == 2 ? "hud.swampwanderer.downed.prompt_healer" : "hud.swampwanderer.downed.prompt_ally";
-                    g.drawCenteredString(mc.font, Component.translatable(key), sw / 2, sh / 2 + 18, InventoryThemeConfig.accent());
+                    g.drawCenteredString(mc.font, ProgressionLocalization.tr(key), sw / 2, sh / 2 + 18, InventoryThemeConfig.accent());
                     if (info.reviveProgress() > 0.01f) {
                         int barW = 80;
                         int bx = (sw - barW) / 2;
