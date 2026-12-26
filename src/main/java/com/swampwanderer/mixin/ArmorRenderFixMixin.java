@@ -43,9 +43,11 @@ public final class ArmorRenderFixMixin {
             }
         }
 
+        // require = 0: irons-spells-epicfight-armor-compat already redirects GeoCube.quads() when installed
         @Redirect(
             method = "bakeCube(Lcom/mojang/blaze3d/vertex/PoseStack;Lyesman/epicfight/api/client/model/MeshPartDefinition;Lsoftware/bernie/geckolib/cache/object/GeoCube;Ljava/util/List;Ljava/util/Map;Lyesman/epicfight/api/client/model/transformer/HumanoidModelTransformer$PartTransformer$IndexCounter;)V",
-            at = @At(value = "INVOKE", target = "Lsoftware/bernie/geckolib/cache/object/GeoCube;quads()[Lsoftware/bernie/geckolib/cache/object/GeoQuad;")
+            at = @At(value = "INVOKE", target = "Lsoftware/bernie/geckolib/cache/object/GeoCube;quads()[Lsoftware/bernie/geckolib/cache/object/GeoQuad;"),
+            require = 0
         )
         private GeoQuad[] sw$filterNullChestQuads(GeoCube cube) {
             return ArmorClothPhysics.nonNullQuads(cube);
@@ -83,9 +85,11 @@ public final class ArmorRenderFixMixin {
             return ArmorClothPhysics.addLeggingTorsoPartition(partitions);
         }
 
+        // require = 0: irons-spells-epicfight-armor-compat already redirects GeoCube.quads() when installed
         @Redirect(
-            method = "getCenterOfCube",
-            at = @At(value = "INVOKE", target = "Lsoftware/bernie/geckolib/cache/object/GeoCube;quads()[Lsoftware/bernie/geckolib/cache/object/GeoQuad;")
+            method = "getCenterOfCube(Lcom/mojang/blaze3d/vertex/PoseStack;Lsoftware/bernie/geckolib/cache/object/GeoCube;)Lnet/minecraft/world/phys/Vec3;",
+            at = @At(value = "INVOKE", target = "Lsoftware/bernie/geckolib/cache/object/GeoCube;quads()[Lsoftware/bernie/geckolib/cache/object/GeoQuad;"),
+            require = 0
         )
         private static GeoQuad[] sw$filterNullCenterQuads(GeoCube cube) {
             return ArmorClothPhysics.nonNullQuads(cube);
@@ -94,9 +98,11 @@ public final class ArmorRenderFixMixin {
 
     @Mixin(targets = "yesman.epicfight.compat.geckolib.client.GeoModelTransformer$LimbPartTransformer", remap = false)
     public static abstract class LimbTransformerNullQuadMixin {
+        // require = 0: irons-spells-epicfight-armor-compat already redirects GeoCube.quads() when installed
         @Redirect(
             method = "bakeCube(Lcom/mojang/blaze3d/vertex/PoseStack;Lyesman/epicfight/api/client/model/MeshPartDefinition;Lsoftware/bernie/geckolib/cache/object/GeoCube;Ljava/util/List;Ljava/util/Map;Lyesman/epicfight/api/client/model/transformer/HumanoidModelTransformer$PartTransformer$IndexCounter;)V",
-            at = @At(value = "INVOKE", target = "Lsoftware/bernie/geckolib/cache/object/GeoCube;quads()[Lsoftware/bernie/geckolib/cache/object/GeoQuad;")
+            at = @At(value = "INVOKE", target = "Lsoftware/bernie/geckolib/cache/object/GeoCube;quads()[Lsoftware/bernie/geckolib/cache/object/GeoQuad;"),
+            require = 0
         )
         private GeoQuad[] sw$filterNullLimbQuads(GeoCube cube) {
             return ArmorClothPhysics.nonNullQuads(cube);

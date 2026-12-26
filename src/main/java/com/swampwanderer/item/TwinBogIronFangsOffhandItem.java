@@ -100,7 +100,14 @@ implements GeoItem {
                 target.getPersistentData().putLong("swampwanderer_armor_shred_expiry", target.level().getGameTime() + 60L);
             }
             float armorBypassBonus = Math.max(0.5f, (float)target.getArmorValue() * 0.1f);
-            target.hurt(target.damageSources().magic(), armorBypassBonus);
+            if (attacker instanceof net.minecraft.world.entity.player.Player p) {
+                com.swampwanderer.combat.WeaponAbilitySystem.dealDamage(
+                    p, target, "twin_bog_iron_fangs:armor_bypass",
+                    target.damageSources().indirectMagic(p, p), armorBypassBonus
+                );
+            } else {
+                target.hurt(target.damageSources().indirectMagic(attacker, attacker), armorBypassBonus);
+            }
             target.addEffect(new MobEffectInstance(MobEffects.POISON, 80, 0));
         }
         return super.hurtEnemy(stack, target, attacker);

@@ -5,7 +5,6 @@ import java.util.Map;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 
 /**
@@ -13,7 +12,7 @@ import net.minecraft.util.Mth;
  * - LMB drag moves a widget
  * - Scroll wheel scales (0.6x..1.6x)
  * - RMB toggles widget enabled/disabled
- * Uses strictly InventoryThemeConfig colors.
+ * Uses strictly InventoryThemeConfig colors and bundled Ukrainian translations.
  */
 public class HudLayoutEditorScreen extends Screen {
     private record BoxDef(String id, String labelKey, int baseW, int baseH) {}
@@ -21,7 +20,7 @@ public class HudLayoutEditorScreen extends Screen {
     private static final BoxDef[] BOXES = {
         new BoxDef(ClientHudConfig.W_PARTY, "hud.swampwanderer.editor.party", 118, 52),
         new BoxDef(ClientHudConfig.W_PROCS, "hud.swampwanderer.editor.procs", 92, 29),
-        new BoxDef(ClientHudConfig.W_HINTS, "hud.swampwanderer.editor.hints", 136, 36),
+        new BoxDef(ClientHudConfig.W_HINTS, "hud.swampwanderer.editor.hints", 82, 26),
         new BoxDef(ClientHudConfig.W_POSTURE, "hud.swampwanderer.editor.posture", 110, 12),
         new BoxDef(ClientHudConfig.W_DUMMY, "hud.swampwanderer.editor.dummy", 150, 120)
     };
@@ -33,7 +32,7 @@ public class HudLayoutEditorScreen extends Screen {
     private int dragOffY = 0;
 
     public HudLayoutEditorScreen(Screen parent) {
-        super(Component.translatable("screen.swampwanderer.hud_editor.title"));
+        super(ProgressionLocalization.tr("screen.swampwanderer.hud_editor.title"));
         this.parent = parent;
     }
 
@@ -43,14 +42,14 @@ public class HudLayoutEditorScreen extends Screen {
         int cy = this.height - 26;
         int cx = this.width / 2;
         this.addRenderableWidget(Button.builder(
-            Component.translatable("screen.swampwanderer.hud_editor.reset"),
+            ProgressionLocalization.tr("screen.swampwanderer.hud_editor.reset"),
             b -> {
                 ClientHudConfig.get().widgets = ClientHudConfig.defaultWidgets();
                 ClientHudConfig.save();
             }
         ).bounds(cx - btnW - 4, cy, btnW, 20).build());
         this.addRenderableWidget(Button.builder(
-            Component.translatable("screen.swampwanderer.hud_editor.done"),
+            ProgressionLocalization.tr("screen.swampwanderer.hud_editor.done"),
             b -> {
                 ClientHudConfig.save();
                 if (this.minecraft != null) {
@@ -61,11 +60,17 @@ public class HudLayoutEditorScreen extends Screen {
     }
 
     @Override
-    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+    public void renderBackground(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
         g.fill(0, 0, this.width, this.height, InventoryThemeConfig.withAlpha(InventoryThemeConfig.panelAlt(), 0x80));
-        g.drawCenteredString(this.font, Component.translatable("screen.swampwanderer.hud_editor.help"), this.width / 2, 8, InventoryThemeConfig.textBright());
+    }
+
+    @Override
+    public void render(GuiGraphics g, int mouseX, int mouseY, float partialTick) {
+        this.renderBackground(g, mouseX, mouseY, partialTick);
+        g.drawCenteredString(this.font, ProgressionLocalization.tr("screen.swampwanderer.hud_editor.help"), this.width / 2, 8, InventoryThemeConfig.textBright());
 
         ClientHudConfig cfg = ClientHudConfig.get();
+        String offLabel = ProgressionLocalization.tr("screen.swampwanderer.settings.off").getString();
         lastRects.clear();
         for (BoxDef box : BOXES) {
             ClientHudConfig.WidgetLayout wl = cfg.layout(box.id());
@@ -87,16 +92,18 @@ public class HudLayoutEditorScreen extends Screen {
             g.fill(pos[0], pos[1], pos[0] + 1, pos[1] + h, br);
             g.fill(pos[0] + w - 1, pos[1], pos[0] + w, pos[1] + h, br);
 
-            String label = Component.translatable(box.labelKey()).getString();
+            String label = ProgressionLocalization.tr(box.labelKey()).getString();
             String scaleTxt = String.format(java.util.Locale.ROOT, "%.1fx", wl.scale);
             g.drawCenteredString(this.font, label, pos[0] + w / 2, pos[1] + Math.max(2, h / 2 - 8),
                 wl.enabled ? InventoryThemeConfig.textBright() : InventoryThemeConfig.textDim());
             if (h >= 22) {
-                g.drawCenteredString(this.font, scaleTxt + (wl.enabled ? "" : " (OFF)"),
+                g.drawCenteredString(this.font, scaleTxt + (wl.enabled ? "" : " (" + offLabel + ")"),
                     pos[0] + w / 2, pos[1] + Math.max(10, h / 2 + 2), InventoryThemeConfig.accent());
             }
         }
-        super.render(g, mouseX, mouseY, partialTick);
+        for (var r : this.renderables) {
+            r.render(g, mouseX, mouseY, partialTick);
+        }
     }
 
     @Override

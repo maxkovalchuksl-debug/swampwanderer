@@ -11,8 +11,10 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.ItemInteractionResult;
@@ -21,6 +23,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.RenderShape;
@@ -41,6 +44,9 @@ import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityTeleportEvent;
 import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
 import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
+import net.neoforged.neoforge.event.entity.player.PlayerEvent;
+import net.neoforged.neoforge.event.level.ChunkEvent;
+import net.neoforged.neoforge.event.level.LevelEvent;
 import net.neoforged.neoforge.event.tick.EntityTickEvent;
 import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 
@@ -52,9 +58,16 @@ import net.neoforged.neoforge.event.tick.PlayerTickEvent;
 public class LocationBarrierBlock extends BaseEntityBlock {
     public static final MapCodec<LocationBarrierBlock> CODEC = simpleCodec(LocationBarrierBlock::new);
 
-    // Tracks last known safe XZ per player (separate key for client vs server in singleplayer)
-    private static final Map<UUID, double[]> LAST_SAFE_SERVER = new HashMap<>();
-    private static final Map<UUID, double[]> LAST_SAFE_CLIENT = new HashMap<>();
+    private record SafePos(ResourceKey<Level> dimension, double x, double z) {}
+
+    // Tracks last known safe XZ + dimension per player (separate maps for client vs server in singleplayer)
+    private static final Map<UUID, SafePos> LAST_SAFE_SERVER = new ConcurrentHashMap<>();
+    private static final Map<UUID, SafePos> LAST_SAFE_CLIENT = new ConcurrentHashMap<>();
+
+    // Per-dimension chunk column bitset cache: empty chunks have Boolean.FALSE / absent entry so entity ticks are O(1)
+    private static final Map<ResourceKey<Level>, Map<Long, long[]>> CHUNK_CACHE_SERVER = new ConcurrentHashMap<>();
+    private static final Map<ResourceKey<Level>, Map<Long, long[]>> CHUNK_CACHE_CLIENT = new ConcurrentHashMap<>();
+    private static final long[] EMPTY_COLUMNS = new long[0];
 
     public LocationBarrierBlock() {
         this(BlockBehaviour.Properties.of()
@@ -159,6 +172,63 @@ public class LocationBarrierBlock extends BaseEntityBlock {
         return result;
     }
 
+    @Override
+    protected void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
+        super.onPlace(state, level, pos, oldState, movedByPiston);
+        invalidateChunkCache(level, pos.getX() >> 4, pos.getZ() >> 4);
+    }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        super.onRemove(state, level, pos, newState, movedByPiston);
+        if (!state.is(newState.getBlock())) {
+            invalidateChunkCache(level, pos.getX() >> 4, pos.getZ() >> 4);
+        }
+    }
+
+    private static Map<ResourceKey<Level>, Map<Long, long[]>> chunkCacheMap(Level level) {
+        return level.isClientSide ? CHUNK_CACHE_CLIENT : CHUNK_CACHE_SERVER;
+    }
+
+    private static void invalidateChunkCache(Level level, int chunkX, int chunkZ) {
+        Map<Long, long[]> dimCache = chunkCacheMap(level).get(level.dimension());
+        if (dimCache != null) {
+            dimCache.remove(ChunkPos.asLong(chunkX, chunkZ));
+        }
+    }
+
+    @SubscribeEvent
+    public static void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        UUID id = event.getEntity().getUUID();
+        LAST_SAFE_SERVER.remove(id);
+        LAST_SAFE_CLIENT.remove(id);
+    }
+
+    @SubscribeEvent
+    public static void onPlayerChangedDimension(PlayerEvent.PlayerChangedDimensionEvent event) {
+        UUID id = event.getEntity().getUUID();
+        LAST_SAFE_SERVER.remove(id);
+        LAST_SAFE_CLIENT.remove(id);
+    }
+
+    @SubscribeEvent
+    public static void onChunkUnload(ChunkEvent.Unload event) {
+        if (event.getLevel() instanceof Level level) {
+            ChunkPos cp = event.getChunk().getPos();
+            invalidateChunkCache(level, cp.x, cp.z);
+        }
+    }
+
+    @SubscribeEvent
+    public static void onLevelUnload(LevelEvent.Unload event) {
+        if (event.getLevel() instanceof Level level) {
+            chunkCacheMap(level).remove(level.dimension());
+            Map<UUID, SafePos> safeMap = level.isClientSide ? LAST_SAFE_CLIENT : LAST_SAFE_SERVER;
+            ResourceKey<Level> dim = level.dimension();
+            safeMap.entrySet().removeIf(e -> dim.equals(e.getValue().dimension()));
+        }
+    }
+
     @SubscribeEvent
     public static void onPlayerTickPre(PlayerTickEvent.Pre event) {
         Player player = event.getEntity();
@@ -167,8 +237,8 @@ public class LocationBarrierBlock extends BaseEntityBlock {
         }
         Level level = player.level();
         if (!overlapsBarrierColumn(level, player.getBoundingBox())) {
-            Map<UUID, double[]> map = level.isClientSide ? LAST_SAFE_CLIENT : LAST_SAFE_SERVER;
-            map.put(player.getUUID(), new double[]{player.getX(), player.getZ()});
+            Map<UUID, SafePos> map = level.isClientSide ? LAST_SAFE_CLIENT : LAST_SAFE_SERVER;
+            map.put(player.getUUID(), new SafePos(level.dimension(), player.getX(), player.getZ()));
         }
     }
 
@@ -179,23 +249,27 @@ public class LocationBarrierBlock extends BaseEntityBlock {
             return;
         }
         Level level = player.level();
-        Map<UUID, double[]> map = level.isClientSide ? LAST_SAFE_CLIENT : LAST_SAFE_SERVER;
-        double[] safe = map.get(player.getUUID());
+        Map<UUID, SafePos> map = level.isClientSide ? LAST_SAFE_CLIENT : LAST_SAFE_SERVER;
+        SafePos safe = map.get(player.getUUID());
+        if (safe != null && !level.dimension().equals(safe.dimension())) {
+            safe = null;
+            map.remove(player.getUUID());
+        }
         AABB box = player.getBoundingBox();
 
         boolean overlapping = overlapsBarrierColumn(level, box);
-        boolean crossed = safe != null && segmentCrossesBarrier(level, safe[0], safe[1], player.getX(), player.getZ(), player.getBbWidth() * 0.45);
+        boolean crossed = safe != null && segmentCrossesBarrier(level, safe.x(), safe.z(), player.getX(), player.getZ(), player.getBbWidth() * 0.45);
 
         if (overlapping || crossed) {
-            if (safe != null && !overlapsBarrierColumnAt(level, player, safe[0], safe[1])) {
-                player.setPos(safe[0], player.getY(), safe[1]);
+            if (safe != null && !overlapsBarrierColumnAt(level, player, safe.x(), safe.z())) {
+                player.setPos(safe.x(), player.getY(), safe.z());
                 Vec3 vel = player.getDeltaMovement();
                 player.setDeltaMovement(0.0, vel.y, 0.0);
             } else {
                 pushOutShortest(level, player);
             }
         } else {
-            map.put(player.getUUID(), new double[]{player.getX(), player.getZ()});
+            map.put(player.getUUID(), new SafePos(level.dimension(), player.getX(), player.getZ()));
         }
     }
 
@@ -378,24 +452,45 @@ public class LocationBarrierBlock extends BaseEntityBlock {
         if (!level.hasChunk(chunkX, chunkZ)) {
             return false;
         }
-        LevelChunk chunk = level.getChunk(chunkX, chunkZ);
-        LevelChunkSection[] sections = chunk.getSections();
-        int localX = bx & 15;
-        int localZ = bz & 15;
-        for (LevelChunkSection section : sections) {
+        long key = ChunkPos.asLong(chunkX, chunkZ);
+        Map<Long, long[]> dimCache = chunkCacheMap(level).computeIfAbsent(level.dimension(), k -> new ConcurrentHashMap<>());
+        long[] mask = dimCache.get(key);
+        if (mask == null) {
+            mask = buildChunkBarrierMask(level.getChunk(chunkX, chunkZ));
+            dimCache.put(key, mask);
+        }
+        if (mask.length == 0) {
+            return false;
+        }
+        int idx = ((bz & 15) << 4) | (bx & 15);
+        return (mask[idx >>> 6] & (1L << (idx & 63))) != 0L;
+    }
+
+    private static long[] buildChunkBarrierMask(LevelChunk chunk) {
+        long[] mask = null;
+        for (LevelChunkSection section : chunk.getSections()) {
             if (section == null || section.hasOnlyAir()) {
                 continue;
             }
             if (!section.maybeHas(state -> state.getBlock() instanceof LocationBarrierBlock)) {
                 continue;
             }
-            for (int localY = 0; localY < 16; localY++) {
-                if (section.getBlockState(localX, localY, localZ).getBlock() instanceof LocationBarrierBlock) {
-                    return true;
+            for (int localZ = 0; localZ < 16; localZ++) {
+                for (int localX = 0; localX < 16; localX++) {
+                    for (int localY = 0; localY < 16; localY++) {
+                        if (section.getBlockState(localX, localY, localZ).getBlock() instanceof LocationBarrierBlock) {
+                            if (mask == null) {
+                                mask = new long[4];
+                            }
+                            int idx = (localZ << 4) | localX;
+                            mask[idx >>> 6] |= (1L << (idx & 63));
+                            break;
+                        }
+                    }
                 }
             }
         }
-        return false;
+        return mask != null ? mask : EMPTY_COLUMNS;
     }
 
     private static final class ClientOnly {

@@ -174,6 +174,8 @@ public class SlimeTridentProjectileEntity extends Projectile {
             LivingEntity.class,
             hitBox,
             e -> e != owner && e.isAlive() && !e.isSpectator()
+                && !(owner instanceof net.minecraft.server.level.ServerPlayer sp
+                    && com.swampwanderer.classes.ClassAllyHelper.isAlly(sp, e))
         );
         if (!victims.isEmpty()) {
             LivingEntity target = victims.get(0);

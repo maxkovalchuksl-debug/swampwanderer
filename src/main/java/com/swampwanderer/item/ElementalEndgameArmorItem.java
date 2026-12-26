@@ -412,13 +412,17 @@ public class ElementalEndgameArmorItem extends ArmorItem implements GeoItem {
         List<LivingEntity> targets = level.getEntitiesOfClass(
             LivingEntity.class,
             player.getBoundingBox().inflate(NOVA_RADIUS),
-            e -> e.isAlive() && e != player && !(e instanceof Player) && !e.isAlliedTo(player)
+            e -> e.isAlive() && e != player && !com.swampwanderer.classes.ClassAllyHelper.isAlly(player, e)
+                && !(e instanceof Player && !com.swampwanderer.combat.PvpDuelSystem.areInDuel(player.getUUID(), e.getUUID()))
         );
         if (targets.isEmpty()) {
             return;
         }
         for (LivingEntity target : targets) {
-            target.hurt(level.damageSources().indirectMagic(player, player), 4.0F);
+            com.swampwanderer.combat.WeaponAbilitySystem.dealDamage(
+                player, target, "armor:venom_nova",
+                level.damageSources().indirectMagic(player, player), 4.0F
+            );
             target.addEffect(new MobEffectInstance(MobEffects.POISON, 80, 1));
         }
         level.sendParticles(ParticleTypes.ITEM_SLIME, player.getX(), player.getY() + 1.0, player.getZ(), 24, 1.8, 0.4, 1.8, 0.08);
@@ -444,10 +448,11 @@ public class ElementalEndgameArmorItem extends ArmorItem implements GeoItem {
             List<LivingEntity> allies = level.getEntitiesOfClass(
                 LivingEntity.class,
                 player.getBoundingBox().inflate(PULSE_RADIUS),
-                e -> e.isAlive() && (e == player || e.isAlliedTo(player) || e instanceof Player)
+                e -> e.isAlive() && (e == player || com.swampwanderer.classes.ClassAllyHelper.isAlly(player, e))
             );
             for (LivingEntity ally : allies) {
                 ally.heal(3.0F);
+                com.swampwanderer.combat.ThreatSystem.addHealThreat(player, ally, 3.0F);
                 level.sendParticles(ParticleTypes.HEART, ally.getX(), ally.getY() + ally.getBbHeight() * 0.7, ally.getZ(), 2, 0.25, 0.2, 0.25, 0.02);
             }
             level.sendParticles(ParticleTypes.END_ROD, player.getX(), player.getY() + 1.0, player.getZ(), 18, 1.6, 0.5, 1.6, 0.04);
@@ -464,7 +469,8 @@ public class ElementalEndgameArmorItem extends ArmorItem implements GeoItem {
         List<LivingEntity> targets = level.getEntitiesOfClass(
             LivingEntity.class,
             player.getBoundingBox().inflate(PULSE_RADIUS),
-            e -> e.isAlive() && e != player && !(e instanceof Player) && !e.isAlliedTo(player)
+            e -> e.isAlive() && e != player && !com.swampwanderer.classes.ClassAllyHelper.isAlly(player, e)
+                && !(e instanceof Player && !com.swampwanderer.combat.PvpDuelSystem.areInDuel(player.getUUID(), e.getUUID()))
         );
         if (targets.isEmpty()) {
             return;
@@ -484,7 +490,10 @@ public class ElementalEndgameArmorItem extends ArmorItem implements GeoItem {
             if (struck >= PULSE_MAX_TARGETS) {
                 break;
             }
-            target.hurt(level.damageSources().indirectMagic(player, player), damage);
+            com.swampwanderer.combat.WeaponAbilitySystem.dealDamage(
+                player, target, "armor:" + fullSet.name().toLowerCase(java.util.Locale.ROOT),
+                level.damageSources().indirectMagic(player, player), damage
+            );
             if (fullSet == EndgameTier.INFERNAL_PARAGON) {
                 target.igniteForSeconds(4.0F);
             } else if (fullSet == EndgameTier.GLACIAL_PARAGON) {

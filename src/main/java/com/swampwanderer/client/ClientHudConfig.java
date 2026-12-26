@@ -61,7 +61,7 @@ public final class ClientHudConfig {
         Map<String, WidgetLayout> map = new LinkedHashMap<>();
         map.put(W_PARTY, new WidgetLayout(8, 8, 1.0f, true));         // top-left anchor
         map.put(W_PROCS, new WidgetLayout(0, -68, 1.0f, true));       // bottom-center anchor
-        map.put(W_HINTS, new WidgetLayout(-8, -8, 1.0f, true));       // bottom-right anchor
+        map.put(W_HINTS, new WidgetLayout(0, 0, 1.0f, true));         // right after hotbar slot 9
         map.put(W_POSTURE, new WidgetLayout(0, 32, 1.0f, true));      // top-center anchor
         map.put(W_DUMMY, new WidgetLayout(-8, 8, 1.0f, true));        // top-right anchor
         return map;
@@ -95,6 +95,12 @@ public final class ClientHudConfig {
                         }
                     }
                     loaded.combatAudioVolume = Math.max(0.0f, Math.min(1.5f, loaded.combatAudioVolume));
+                    WidgetLayout hints = loaded.widgets.get(W_HINTS);
+                    if (hints != null && hints.xOff == -8 && hints.yOff == -8) {
+                        hints.xOff = 0;
+                        hints.yOff = 0;
+                        save(loaded);
+                    }
                     return loaded;
                 }
             }
@@ -145,8 +151,8 @@ public final class ClientHudConfig {
                 y = sh - boxH + wl.yOff;
             }
             case W_HINTS -> {
-                x = sw - boxW + wl.xOff;
-                y = sh - boxH + wl.yOff;
+                x = sw / 2 + 95 + wl.xOff;
+                y = sh - boxH - 2 + wl.yOff;
             }
             case W_POSTURE -> {
                 x = (sw - boxW) / 2 + wl.xOff;
@@ -176,8 +182,8 @@ public final class ClientHudConfig {
                 wl.yOff = cy - (sh - boxH);
             }
             case W_HINTS -> {
-                wl.xOff = cx - (sw - boxW);
-                wl.yOff = cy - (sh - boxH);
+                wl.xOff = cx - (sw / 2 + 95);
+                wl.yOff = cy - (sh - boxH - 2);
             }
             case W_POSTURE -> {
                 wl.xOff = cx - (sw - boxW) / 2;

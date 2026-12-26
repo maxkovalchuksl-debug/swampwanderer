@@ -37,6 +37,10 @@ public final class ProgressionNetwork {
         }
     }
 
+    private static boolean isDownedBlocked(ServerPlayer player) {
+        return com.swampwanderer.combat.CoopDownedSystem.isDowned(player.getUUID());
+    }
+
     private ProgressionNetwork() {}
 
     public record CritFeedbackPayload(boolean backstab, float multiplier) implements CustomPacketPayload {
@@ -669,7 +673,7 @@ public final class ProgressionNetwork {
             CastBuiltInSpellPayload.TYPE,
             CastBuiltInSpellPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                if (ctx.player() instanceof ServerPlayer serverPlayer && !isDownedBlocked(serverPlayer)) {
                     IronsSpellbooksCompat.castBuiltInSlot(serverPlayer, payload.slot());
                 }
             })
@@ -678,7 +682,7 @@ public final class ProgressionNetwork {
             ActivateQuenPayload.TYPE,
             ActivateQuenPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                if (ctx.player() instanceof ServerPlayer serverPlayer && !isDownedBlocked(serverPlayer)) {
                     ProgressionEvents.activateQuen(serverPlayer);
                 }
             })
@@ -687,7 +691,7 @@ public final class ProgressionNetwork {
             CastWeaponAbilityPayload.TYPE,
             CastWeaponAbilityPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                if (ctx.player() instanceof ServerPlayer serverPlayer && !isDownedBlocked(serverPlayer)) {
                     IronsSpellbooksCompat.castWeaponRootSpell(serverPlayer);
                 }
             })
@@ -696,7 +700,7 @@ public final class ProgressionNetwork {
             CastHiveCrookSpellPayload.TYPE,
             CastHiveCrookSpellPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                if (ctx.player() instanceof ServerPlayer serverPlayer && !isDownedBlocked(serverPlayer)) {
                     IronsSpellbooksCompat.castHiveCrookSpell(serverPlayer, payload.spellIndex());
                 }
             })
@@ -766,7 +770,7 @@ public final class ProgressionNetwork {
             GodOfWarDodgePayload.TYPE,
             GodOfWarDodgePayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                if (ctx.player() instanceof ServerPlayer serverPlayer && !isDownedBlocked(serverPlayer)) {
                     EpicFightSkillBridge.executeGodOfWarDodge(serverPlayer, payload.isDoubleTap(), payload.args());
                 }
             })
@@ -777,6 +781,7 @@ public final class ProgressionNetwork {
             (payload, ctx) -> ctx.enqueueWork(() -> {
                 if (ctx.player() instanceof ServerPlayer serverPlayer) {
                     boolean active = payload.active()
+                        && !isDownedBlocked(serverPlayer)
                         && serverPlayer.getMainHandItem().getItem() instanceof com.swampwanderer.item.LichBlackKatanaItem;
                     serverPlayer.getPersistentData().putBoolean("swampwanderer_revolver_stance", active);
                     if (active) {
@@ -789,7 +794,7 @@ public final class ProgressionNetwork {
             RevolverShootPayload.TYPE,
             RevolverShootPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                if (ctx.player() instanceof ServerPlayer serverPlayer && !isDownedBlocked(serverPlayer)) {
                     com.swampwanderer.compat.LichKatanaCombat.handleRevolverShoot(
                         serverPlayer, payload.charged(), payload.yaw(), payload.pitch()
                     );
@@ -800,7 +805,7 @@ public final class ProgressionNetwork {
             KatanaBackstabPayload.TYPE,
             KatanaBackstabPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                if (ctx.player() instanceof ServerPlayer serverPlayer && !isDownedBlocked(serverPlayer)) {
                     com.swampwanderer.compat.LichKatanaCombat.handleBackstabStrike(
                         serverPlayer, payload.yaw(), payload.pitch()
                     );
@@ -813,6 +818,7 @@ public final class ProgressionNetwork {
             (payload, ctx) -> ctx.enqueueWork(() -> {
                 if (ctx.player() instanceof ServerPlayer serverPlayer) {
                     boolean blocking = payload.blocking()
+                        && !isDownedBlocked(serverPlayer)
                         && serverPlayer.getMainHandItem().getItem() instanceof com.swampwanderer.item.LichBlackKatanaItem;
                     serverPlayer.getPersistentData().putBoolean("swampwanderer_quen_guard_held", blocking);
                     if (blocking) {
@@ -877,7 +883,7 @@ public final class ProgressionNetwork {
             ActivateClassSkillPayload.TYPE,
             ActivateClassSkillPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                if (ctx.player() instanceof ServerPlayer serverPlayer && !isDownedBlocked(serverPlayer)) {
                     com.swampwanderer.classes.ClassActiveSkillsHandler.handleActivate(serverPlayer, payload.slot());
                 }
             })
@@ -886,7 +892,7 @@ public final class ProgressionNetwork {
             SwitchClassSlotPayload.TYPE,
             SwitchClassSlotPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                if (ctx.player() instanceof ServerPlayer serverPlayer && !isDownedBlocked(serverPlayer)) {
                     PlayerProgressionData data = serverPlayer.getData(ProgressionAttachments.PLAYER_PROGRESSION);
                     com.swampwanderer.classes.PlayerClassData cd = data.getClassData();
                     int rpgLevel = data.getRpgLevel();
@@ -943,7 +949,7 @@ public final class ProgressionNetwork {
             GrabActionPayload.TYPE,
             GrabActionPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                if (ctx.player() instanceof ServerPlayer serverPlayer && !isDownedBlocked(serverPlayer)) {
                     com.swampwanderer.combat.GrabCombatSystem.handleAction(serverPlayer, payload.action());
                 }
             })
@@ -969,7 +975,7 @@ public final class ProgressionNetwork {
             YamatoActionPayload.TYPE,
             YamatoActionPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                if (ctx.player() instanceof ServerPlayer serverPlayer && !isDownedBlocked(serverPlayer)) {
                     com.swampwanderer.combat.ChimeraYamatoCombat.handleAction(serverPlayer, payload.action());
                 }
             })
@@ -1003,7 +1009,7 @@ public final class ProgressionNetwork {
             BloodsandActionPayload.TYPE,
             BloodsandActionPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer serverPlayer) {
+                if (ctx.player() instanceof ServerPlayer serverPlayer && !isDownedBlocked(serverPlayer)) {
                     com.swampwanderer.combat.BloodsandBastionCombat.handleAction(serverPlayer, payload.action());
                 }
             })
@@ -1051,7 +1057,7 @@ public final class ProgressionNetwork {
             BerserkHeavyPayload.TYPE,
             BerserkHeavyPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer sp) {
+                if (ctx.player() instanceof ServerPlayer sp && !isDownedBlocked(sp)) {
                     com.swampwanderer.combat.BerserkHeavyAttackSystem.handleChargeInput(sp, payload.charging());
                 }
             })
@@ -1069,7 +1075,7 @@ public final class ProgressionNetwork {
             StaffWheelActionPayload.TYPE,
             StaffWheelActionPayload.STREAM_CODEC,
             (payload, ctx) -> ctx.enqueueWork(() -> {
-                if (ctx.player() instanceof ServerPlayer sp) {
+                if (ctx.player() instanceof ServerPlayer sp && !isDownedBlocked(sp)) {
                     IronsSpellbooksCompat.handleStaffWheelAction(sp, payload.action(), payload.slot(), payload.spellId());
                 }
             })

@@ -93,7 +93,9 @@ public class JudgementCutEntity extends Entity {
 
         if (!this.detonated && this.tickCount >= DETONATE_TICK) {
             this.detonated = true;
-            if (targetEnt instanceof LivingEntity target && target.isAlive()) {
+            if (targetEnt instanceof LivingEntity target && target.isAlive()
+                && !(owner instanceof net.minecraft.server.level.ServerPlayer sp
+                    && com.swampwanderer.classes.ClassAllyHelper.isAlly(sp, target))) {
                 int prevInv = target.invulnerableTime;
                 target.invulnerableTime = 0;
                 if (owner != null) {
@@ -101,7 +103,7 @@ public class JudgementCutEntity extends Entity {
                 }
                 com.swampwanderer.combat.WeaponAbilitySystem.dealDamage(
                     owner, target, com.swampwanderer.combat.ChimeraYamatoCombat.ABILITY_JUDGEMENT_CUT,
-                    sl.damageSources().lightningBolt(), DAMAGE
+                    owner != null ? sl.damageSources().indirectMagic(this, owner) : sl.damageSources().lightningBolt(), DAMAGE
                 );
                 target.invulnerableTime = prevInv;
                 target.setDeltaMovement(Vec3.ZERO);

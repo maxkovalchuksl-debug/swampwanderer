@@ -105,6 +105,8 @@ public class LightningSlashProjectileEntity extends Projectile {
             LivingEntity.class,
             hitBox,
             e -> e != owner && e.isAlive() && !e.isSpectator() && !hitEntities.contains(e.getUUID())
+                && !(owner instanceof net.minecraft.server.level.ServerPlayer sp
+                    && com.swampwanderer.classes.ClassAllyHelper.isAlly(sp, e))
         );
         if (!victims.isEmpty() && this.level() instanceof ServerLevel sl) {
             for (LivingEntity target : victims) {
@@ -118,7 +120,7 @@ public class LightningSlashProjectileEntity extends Projectile {
                     owner instanceof Player p ? p : null,
                     target,
                     ChimeraYamatoCombat.ABILITY_LIGHTNING_SLASH,
-                    sl.damageSources().lightningBolt(),
+                    owner != null ? sl.damageSources().indirectMagic(this, owner) : sl.damageSources().lightningBolt(),
                     DAMAGE
                 );
                 target.invulnerableTime = prevInv;

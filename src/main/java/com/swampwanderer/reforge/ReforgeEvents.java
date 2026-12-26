@@ -27,6 +27,7 @@ import net.neoforged.neoforge.event.AnvilUpdateEvent;
 import net.neoforged.neoforge.event.ItemAttributeModifierEvent;
 import net.neoforged.neoforge.event.ModifyDefaultComponentsEvent;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
+import net.neoforged.neoforge.event.entity.player.AnvilRepairEvent;
 import net.neoforged.neoforge.event.entity.player.ItemTooltipEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 
@@ -222,15 +223,14 @@ public final class ReforgeEvents {
                     }
                 }
             }
+        }
 
-            // Remove cumulative repair penalty & 40-level cap on any other anvil operation
+        @SubscribeEvent
+        public static void onAnvilRepair(AnvilRepairEvent event) {
             ItemStack out = event.getOutput();
             if (!out.isEmpty()) {
                 out.set(DataComponents.REPAIR_COST, 0);
                 stripMending(out);
-                if (event.getCost() >= 40) {
-                    event.setCost(39);
-                }
             }
         }
 

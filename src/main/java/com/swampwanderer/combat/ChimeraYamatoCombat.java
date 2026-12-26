@@ -167,6 +167,7 @@ public final class ChimeraYamatoCombat {
             LivingEntity.class,
             box,
             e -> e != player && e.isAlive() && !e.isSpectator()
+                && !com.swampwanderer.classes.ClassAllyHelper.isAlly(player, e)
         );
 
         LivingEntity aimed = null;

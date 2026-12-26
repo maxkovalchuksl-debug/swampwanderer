@@ -444,7 +444,9 @@ public class ForgottenSwampWandererEntity extends Monster implements GeoEntity {
 
     public List<Player> getValidPlayersInRange(double range) {
         return this.level().getEntitiesOfClass(Player.class, this.getBoundingBox().inflate(range),
-            p -> p.isAlive() && !p.isCreative() && !p.isSpectator() && this.distanceToSqr(p) <= range * range);
+            p -> p.isAlive() && !p.isCreative() && !p.isSpectator()
+                && !com.swampwanderer.combat.CoopDownedSystem.isDowned(p.getUUID())
+                && this.distanceToSqr(p) <= range * range);
     }
 
     @Override

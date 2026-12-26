@@ -276,8 +276,6 @@ public final class ReforgeHelper {
         double debuffDamagePct,
         double lifestealRatio,
         double healPowerPct,
-        double cappedMaxHpPct,
-        double cappedArmorPct,
         boolean hasDeepWounds,
         boolean hasBloodthirsty,
         boolean hasCataclysmic,
@@ -331,8 +329,6 @@ public final class ReforgeHelper {
         double debuffDmg = 0.0;
         double lifesteal = 0.0;
         double healPow = 0.0;
-        double armorHp = 0.0;
-        double armorDef = 0.0;
         boolean deepWounds = false;
         boolean bloodthirsty = false;
         boolean cataclysmic = false;
@@ -374,8 +370,6 @@ public final class ReforgeHelper {
                     if (mod != null) {
                         crit += mod.critChancePct * mult;
                         healPow += mod.healPowerPct * mult;
-                        armorHp += mod.scaledMaxHpPct(eff);
-                        armorDef += mod.scaledArmorPct(eff);
                         if ("shadowed".equals(mod.id)) hasShadowed = true;
                         else if ("shadowed_advanced".equals(mod.id)) hasShadowedAdv = true;
                         else if ("bastion".equals(mod.id)) hasBastion = true;
@@ -410,8 +404,6 @@ public final class ReforgeHelper {
             debuffDmg,
             lifesteal,
             healPow,
-            Math.min(ReforgeModifier.ARMOR_HP_CAP_TOTAL, armorHp),
-            Math.min(ReforgeModifier.ARMOR_ARMOR_CAP_TOTAL, armorDef),
             deepWounds,
             bloodthirsty,
             cataclysmic,

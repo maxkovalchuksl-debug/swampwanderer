@@ -310,6 +310,13 @@ public final class IronsSpellbooksCompat {
         return Internal.isSpellLearnedForPlayer(data, config, spellId);
     }
 
+    public static String getActiveWeaponCastAbilityId(Player player) {
+        if (player == null || !isLoaded()) {
+            return null;
+        }
+        return Internal.getActiveWeaponCastAbilityId(player);
+    }
+
     public static void castBuiltInSlot(ServerPlayer player, int slot) {
         if (player == null || !isLoaded()) {
             return;
@@ -1133,7 +1140,31 @@ public final class IronsSpellbooksCompat {
                 || data.getMagicRank(spellId) > 0;
         }
 
+        private static String getActiveWeaponCastAbilityId(Player player) {
+            if (!(player instanceof ServerPlayer sp)) {
+                return null;
+            }
+            MagicData magic = MagicData.getPlayerMagicData(sp);
+            if (magic == null || !magic.isCasting()) {
+                return null;
+            }
+            String slot = magic.getCastingEquipmentSlot();
+            if ("swampwanderer_weapon_root".equals(slot)) {
+                return "twin_bog_iron_fangs:root";
+            }
+            if ("swampwanderer_hive_crook".equals(slot)) {
+                String spellIdStr = magic.getCastingSpellId();
+                ResourceLocation spellId = spellIdStr != null ? ResourceLocation.tryParse(spellIdStr) : null;
+                return spellId != null ? "hive_crook:" + spellId.getPath() : "hive_crook:spell";
+            }
+            return null;
+        }
+
         private static void castBuiltInSlot(ServerPlayer player, int slot) {
+            if (!player.isAlive() || player.isSpectator()
+                || com.swampwanderer.combat.BloodsandBastionCombat.isPlayerControlsLocked(player)) {
+                return;
+            }
             PlayerProgressionData data = player.getData(ProgressionAttachments.PLAYER_PROGRESSION);
             ProgressionConfig config = ProgressionConfigManager.get();
             int maxSlots = data.getUnlockedSpellSlotCount(config);
@@ -1250,6 +1281,9 @@ public final class IronsSpellbooksCompat {
                 return;
             }
             if (action == STAFF_ACTION_CAST) {
+                if (com.swampwanderer.combat.BloodsandBastionCombat.isPlayerControlsLocked(player)) {
+                    return;
+                }
                 ResourceLocation spellId = bound.get(slot);
                 if (spellId == null || !isSpellLearnedForPlayer(data, config, spellId)) {
                     return;

@@ -70,7 +70,7 @@ public final class CombatHudSyncSystem {
                 if (!cand.isAlive() && !CoopDownedSystem.isDowned(cand.getUUID())) {
                     continue;
                 }
-                if (!ClassAllyHelper.isAlly(viewer, cand) && !CoopDownedSystem.isDowned(cand.getUUID())) {
+                if (!ClassAllyHelper.isAlly(viewer, cand)) {
                     continue;
                 }
                 if (count >= 8) {

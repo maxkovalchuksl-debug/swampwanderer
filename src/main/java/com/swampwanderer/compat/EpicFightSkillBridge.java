@@ -164,6 +164,12 @@ public final class EpicFightSkillBridge {
         }
     }
 
+    public static void restoreFullStamina(ServerPlayer player) {
+        if (isLoaded() && player != null) {
+            Internal.restoreFullStamina(player);
+        }
+    }
+
     public static boolean consumeStamina(ServerPlayer player, float amount) {
         if (!isLoaded() || player == null || amount <= 0.0f) {
             return true;
@@ -193,6 +199,8 @@ public final class EpicFightSkillBridge {
         private static final Map<UUID, Map<ResourceLocation, SkillContainer>> AUX_CONTAINERS = new ConcurrentHashMap<>();
         private static final Map<UUID, Long> LAST_DOUBLE_TAP_MS = new ConcurrentHashMap<>();
         private static final Map<UUID, Integer> LAST_ENDERSTEP_MANA_TICK = new ConcurrentHashMap<>();
+        private static final Map<UUID, Long> LAST_LICH_STEP_MS = new ConcurrentHashMap<>();
+        private static final Map<UUID, Float> LAST_LICH_STEP_COST = new ConcurrentHashMap<>();
         private static void playGuardBreak(ServerPlayer player) {
             ServerPlayerPatch patch = EpicFightCapabilities.getEntityPatch(player, ServerPlayerPatch.class);
             if (patch != null && yesman.epicfight.gameasset.Animations.BIPED_COMMON_NEUTRALIZED != null) {
@@ -209,6 +217,13 @@ public final class EpicFightSkillBridge {
             ServerPlayerPatch patch = EpicFightCapabilities.getEntityPatch(player, ServerPlayerPatch.class);
             if (patch != null) {
                 patch.setStamina(Math.min(patch.getMaxStamina(), patch.getStamina() + amount));
+            }
+        }
+
+        private static void restoreFullStamina(ServerPlayer player) {
+            ServerPlayerPatch patch = EpicFightCapabilities.getEntityPatch(player, ServerPlayerPatch.class);
+            if (patch != null) {
+                patch.setStamina(patch.getMaxStamina());
             }
         }
 
@@ -799,6 +814,8 @@ public final class EpicFightSkillBridge {
 
         private static void clearPlayerAux(UUID playerId) {
             LAST_DOUBLE_TAP_MS.remove(playerId);
+            LAST_LICH_STEP_MS.remove(playerId);
+            LAST_LICH_STEP_COST.remove(playerId);
             Map<ResourceLocation, SkillContainer> removed = AUX_CONTAINERS.remove(playerId);
             if (removed != null) {
                 for (SkillContainer container : removed.values()) {
@@ -977,6 +994,11 @@ public final class EpicFightSkillBridge {
             boolean cancelRequested = clientArgs != null && clientArgs.getBoolean("cancelShadowStep");
             if (cancelRequested || isPlayingShadowStep(patch)) {
                 player.getPersistentData().putBoolean("swampwanderer_shadow_step_hold", false);
+                player.getPersistentData().putBoolean("swampwanderer_shadow_step_nograv", false);
+                player.setNoGravity(false);
+                var vel = player.getDeltaMovement();
+                player.setDeltaMovement(vel.x * 0.2, 0.0, vel.z * 0.2);
+                player.hurtMarked = true;
                 var idleAnim = EpicFightCompat.LICH_KATANA_IDLE != null
                     ? EpicFightCompat.LICH_KATANA_IDLE
                     : yesman.epicfight.gameasset.Animations.BIPED_IDLE;
@@ -1029,6 +1051,12 @@ public final class EpicFightSkillBridge {
                 }
                 patch.setModelYRot(faceYaw, true);
                 player.getPersistentData().putFloat("swampwanderer_shadow_step_yrot", moveYaw);
+                long stepNow = System.currentTimeMillis();
+                Long lastStepMs = LAST_LICH_STEP_MS.remove(player.getUUID());
+                Float lastStepCost = LAST_LICH_STEP_COST.remove(player.getUUID());
+                if (lastStepMs != null && lastStepCost != null && stepNow - lastStepMs <= 400L && lastStepCost > 0.0f) {
+                    patch.setStamina(Math.min(patch.getMaxStamina(), patch.getStamina() + lastStepCost));
+                }
                 com.swampwanderer.combat.WeaponAbilitySystem.run(player, LichKatanaCombat.ABILITY_SHADOW_STEP, () -> {
                     boolean executed = dodgeSlot.requestCasting(patch, args);
                     if (!executed) {
@@ -1073,6 +1101,8 @@ public final class EpicFightSkillBridge {
                     casted = true;
                 }
                 if (casted) {
+                    LAST_LICH_STEP_MS.put(player.getUUID(), System.currentTimeMillis());
+                    LAST_LICH_STEP_COST.put(player.getUUID(), stepSkill.getConsumption());
                     int stepDist = (clientArgs != null && clientArgs.contains("stepDist", net.minecraft.nbt.Tag.TAG_ANY_NUMERIC))
                         ? net.minecraft.util.Mth.clamp(clientArgs.getInt("stepDist"), 1, 4)
                         : 3;

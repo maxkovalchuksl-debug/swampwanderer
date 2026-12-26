@@ -58,18 +58,23 @@ public final class ShadowStepAirFix {
                 spawnMovingCloak(sl, sp);
             }
 
-            // Client-side glide + animation clamp (keeps animation alive without restarting sound!)
+            // Client-side live steering, glide, braking & animation clamp
             if (player.level().isClientSide()) {
-                ClientPart.tickExtend(player);
+                ClientPart.tickControl(player);
             }
             // Server-side continuous Shadow Step extension while holding Alt (5% max mana/sec)
             if (player instanceof ServerPlayer sp && tag.getBoolean(TAG_HOLD)) {
                 extendShadowStep(sp, tag);
             }
-        } else if (frozen) {
-            tag.putBoolean(TAG_FROZEN, false);
-            tag.putBoolean(TAG_HOLD, false);
-            player.setNoGravity(false);
+        } else {
+            if (player.level().isClientSide()) {
+                ClientPart.resetSteer();
+            }
+            if (frozen) {
+                tag.putBoolean(TAG_FROZEN, false);
+                tag.putBoolean(TAG_HOLD, false);
+                player.setNoGravity(false);
+            }
         }
     }
 
@@ -84,7 +89,8 @@ public final class ShadowStepAirFix {
         sl.sendParticles(aura, cx, cy, cz, 14, 0.30, 0.58, 0.30, 0.006);
     }
 
-    private static final double EXTEND_SPEED = 0.55;
+    private static final double EXTEND_SPEED = 0.58;
+    private static final double BASE_DASH_SPEED = 0.48;
 
     private static void extendShadowStep(ServerPlayer sp, net.minecraft.nbt.CompoundTag tag) {
         if (!(sp.getMainHandItem().getItem() instanceof com.swampwanderer.item.LichBlackKatanaItem)) {
@@ -155,6 +161,14 @@ public final class ShadowStepAirFix {
 
     /** Isolated so server-side class loading never touches client-only Epic Fight classes. */
     private static final class ClientPart {
+        private static float activeSteerYaw = Float.NaN;
+        private static boolean wasInShadowStep = false;
+
+        static void resetSteer() {
+            activeSteerYaw = Float.NaN;
+            wasInShadowStep = false;
+        }
+
         static boolean isInShadowStep(Player player) {
             if (player != net.minecraft.client.Minecraft.getInstance().player) {
                 return false;
@@ -168,20 +182,40 @@ public final class ShadowStepAirFix {
             return !ap.isEnd() && isShadowStepAnimation(ap.getRealAnimation());
         }
 
-        static void tickExtend(Player player) {
+        static void tickControl(Player player) {
             var mc = net.minecraft.client.Minecraft.getInstance();
             if (player != mc.player || mc.screen != null) {
                 return;
             }
-            if (!(player.getMainHandItem().getItem() instanceof com.swampwanderer.item.LichBlackKatanaItem)) {
-                return;
+            float camYaw = com.swampwanderer.client.InventoryTabsHandler.getAimYaw(mc);
+            if (!wasInShadowStep || Float.isNaN(activeSteerYaw)) {
+                activeSteerYaw = com.swampwanderer.client.InventoryTabsHandler.getShadowStepMoveYaw(camYaw);
+                wasInShadowStep = true;
             }
-            if (!yesman.epicfight.client.input.EpicFightKeyMappings.DODGE.isDown() || mc.options.keyShift.isDown()) {
-                return;
+
+            boolean holdingKatana = player.getMainHandItem().getItem() instanceof com.swampwanderer.item.LichBlackKatanaItem;
+            boolean extending = holdingKatana
+                && yesman.epicfight.client.input.EpicFightKeyMappings.DODGE.isDown()
+                && !mc.options.keyShift.isDown()
+                && IronsSpellbooksCompat.getClientMana() >= 1;
+
+            int fwdKey = (mc.options.keyUp.isDown() ? 1 : 0) - (mc.options.keyDown.isDown() ? 1 : 0);
+            int leftKey = (mc.options.keyLeft.isDown() ? 1 : 0) - (mc.options.keyRight.isDown() ? 1 : 0);
+            float targetYaw;
+            if (fwdKey != 0 || leftKey != 0) {
+                targetYaw = com.swampwanderer.client.InventoryTabsHandler.computeRawCameraMoveYaw(mc, activeSteerYaw);
+            } else if (extending) {
+                targetYaw = camYaw;
+            } else {
+                targetYaw = activeSteerYaw;
             }
-            if (IronsSpellbooksCompat.getClientMana() < 1) {
-                return;
-            }
+            float maxStep = extending ? 28.0f : 20.0f;
+            float delta = net.minecraft.util.Mth.wrapDegrees(targetYaw - activeSteerYaw);
+            activeSteerYaw = net.minecraft.util.Mth.wrapDegrees(
+                activeSteerYaw + net.minecraft.util.Mth.clamp(delta, -maxStep, maxStep)
+            );
+            com.swampwanderer.client.InventoryTabsHandler.setShadowStepMoveYaw(activeSteerYaw);
+
             var patch = yesman.epicfight.world.capabilities.EpicFightCapabilities.getEntityPatch(
                 player, yesman.epicfight.client.world.capabilites.entitypatch.player.LocalPlayerPatch.class);
             if (patch == null) {
@@ -189,17 +223,41 @@ public final class ShadowStepAirFix {
             }
             var ap = patch.getClientAnimator().baseLayer.animationPlayer;
             var animAcc = ap.getRealAnimation();
-            if (animAcc != null && animAcc.get() != null) {
+            boolean isBackAnim = animAcc != null
+                && animAcc.registryName() != null
+                && animAcc.registryName().getPath().contains("backward");
+
+            float visualYaw = isBackAnim
+                ? net.minecraft.util.Mth.wrapDegrees(activeSteerYaw + 180.0f)
+                : activeSteerYaw;
+            patch.setModelYRot(visualYaw, false);
+            player.yBodyRot = visualYaw;
+
+            double rad = Math.toRadians(activeSteerYaw);
+            double dx = -Math.sin(rad);
+            double dz = Math.cos(rad);
+            var v = player.getDeltaMovement();
+            double curSpd = Math.hypot(v.x, v.z);
+
+            if (extending) {
+                if (animAcc != null && animAcc.get() != null) {
+                    float total = animAcc.get().getTotalTime();
+                    float holdAt = total * 0.40f;
+                    if (ap.getElapsedTime() >= total * 0.46f) {
+                        ap.setElapsedTime(holdAt, holdAt);
+                    }
+                }
+                player.setDeltaMovement(dx * EXTEND_SPEED, 0.0, dz * EXTEND_SPEED);
+            } else if (animAcc != null && animAcc.get() != null) {
                 float total = animAcc.get().getTotalTime();
-                float holdAt = total * 0.40f;
-                if (ap.getElapsedTime() >= total * 0.46f) {
-                    ap.setElapsedTime(holdAt, holdAt);
+                if (ap.getElapsedTime() < total * 0.70f) {
+                    double spd = Math.max(curSpd, BASE_DASH_SPEED);
+                    player.setDeltaMovement(dx * spd, 0.0, dz * spd);
+                } else {
+                    double spd = curSpd * 0.65;
+                    player.setDeltaMovement(dx * spd, 0.0, dz * spd);
                 }
             }
-            // Steer smoothly in the player's LIVE camera direction with zero Y drop (no rubber-band flip!)
-            float liveYaw = player.getYRot();
-            double rad = Math.toRadians(liveYaw);
-            player.setDeltaMovement(-Math.sin(rad) * EXTEND_SPEED, 0.0, Math.cos(rad) * EXTEND_SPEED);
         }
     }
 }

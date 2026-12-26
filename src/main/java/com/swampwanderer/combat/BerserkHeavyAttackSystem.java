@@ -1,6 +1,7 @@
 package com.swampwanderer.combat;
 
 import com.swampwanderer.SwampWandererMod;
+import com.swampwanderer.classes.ClassAllyHelper;
 import com.swampwanderer.classes.ClassWeaponTags;
 import com.swampwanderer.classes.SubclassType;
 import com.swampwanderer.compat.EpicFightSkillBridge;
@@ -151,6 +152,9 @@ public final class BerserkHeavyAttackSystem {
             e -> e != player && e.isAlive() && !e.isSpectator()
         );
         for (LivingEntity target : victims) {
+            if (ClassAllyHelper.isAlly(player, target)) {
+                continue;
+            }
             Vec3 to = target.position().add(0.0, target.getBbHeight() * 0.5, 0.0).subtract(eye);
             double dist = to.length();
             if (dist > range || dist < 0.05) {
@@ -165,7 +169,7 @@ public final class BerserkHeavyAttackSystem {
                 PostureCombatSystem.triggerGuardBreak(target, player);
             }
             target.setLastHurtByPlayer(player);
-            target.hurt(player.damageSources().playerAttack(player), dmg);
+            WeaponAbilitySystem.dealDamage(player, target, "berserk:charged_heavy", player.damageSources().playerAttack(player), dmg);
             float postureDmg = (float) Math.max(
                 cfg.berserkHeavyMinPostureDamage,
                 PostureCombatSystem.computeMaxPosture(target) * cfg.berserkHeavyPostureRatio

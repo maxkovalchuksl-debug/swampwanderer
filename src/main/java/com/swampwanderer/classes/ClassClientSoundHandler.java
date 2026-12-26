@@ -66,6 +66,12 @@ public final class ClassClientSoundHandler {
             basePitch = sound.getPitch();
         } catch (Throwable ignored) {
         }
+        if (!Float.isFinite(baseVol) || baseVol <= 0.01f) {
+            baseVol = 1.0f;
+        }
+        if (!Float.isFinite(basePitch) || basePitch <= 0.01f) {
+            basePitch = 1.0f;
+        }
         if (baseVol * volMult <= 0.01f) {
             event.setSound(null);
             return;

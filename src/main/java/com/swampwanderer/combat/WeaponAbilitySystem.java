@@ -96,6 +96,10 @@ public final class WeaponAbilitySystem {
             if (stack != null && !stack.isEmpty()) {
                 return stack.peek();
             }
+            String castAbility = IronsSpellbooksCompat.getActiveWeaponCastAbilityId(player);
+            if (castAbility != null) {
+                return castAbility;
+            }
         }
         Deque<String> threadStack = THREAD_ABILITY_STACK.get();
         return threadStack.isEmpty() ? null : threadStack.peek();
@@ -325,9 +329,6 @@ public final class WeaponAbilitySystem {
     @SubscribeEvent
     public static void onEntityJoinLevel(EntityJoinLevelEvent event) {
         if (event.getLevel().isClientSide()) {
-            return;
-        }
-        if (PLAYER_ABILITY_STACK.isEmpty() && CLASS_PROC_DEPTH.isEmpty()) {
             return;
         }
         Entity ent = event.getEntity();

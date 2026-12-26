@@ -105,6 +105,13 @@ public class BossSkillScheduler {
                 }
             }
         }
+        if (com.swampwanderer.classes.ClassActiveSkillsHandler.isMobTaunted(this.boss.getUUID())) {
+            LivingEntity cur = this.boss.getTarget();
+            if (cur != null && cur.isAlive() && !cur.isSpectator()
+                && !(cur instanceof Player cp && com.swampwanderer.combat.CoopDownedSystem.isDowned(cp.getUUID()))) {
+                return;
+            }
+        }
         List<Player> players = this.boss.getValidPlayersInRange(32.0);
         if (players.isEmpty()) {
             this.boss.setTarget(null);
